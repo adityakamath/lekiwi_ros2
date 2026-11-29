@@ -68,7 +68,7 @@ The main arguments are in the [repository README](../README.md#launch-arguments)
 | `config/gemini2.yaml` | The real camera stream: color (15 FPS) and depth (5 FPS) profiles, depth registration, filters, laser power and the optional IMU, plus the Cloudini topics, XYZ resolution (1 cm) and point filtering |
 | `config/laser.yaml` | LD06 serial port (`/dev/ttyLIDAR`), baud rate, range and the angle crop. `product_name` is `LDLiDAR_LD19` (the LD06 and LD19 are the same device) |
 | `config/tof.yaml` | `tof_imager_ros` parameters: 8x8 or 4x4 resolution, continuous or autonomous mode, ranging rate (10 Hz; max 15 Hz at 8x8), publish period and `frame_id: tof_frame` |
-| `config/battery_overrides.yaml` | Only what differs from the battery monitor's own defaults: the state file location, a 5 Hz `battery_state` rate with the charger-detection windows and ETA smoothing scaled to it |
+| `config/battery_overrides.yaml` | Only what differs from the battery monitor's own defaults: where the service keeps the persisted charge, and a 5 Hz `battery_state` rate with the charger-detection windows scaled to it (the battery service itself keeps sampling at 20 Hz) |
 | `config/diagnostic_aggregator.yaml` | How motor, IMU, patrol and battery diagnostics roll up (with `diagnostics:=true`) |
 
 The rest of the system is configured in the packages that own it; see their READMEs.
@@ -87,7 +87,7 @@ The rest of the system is configured in the packages that own it; see their READ
 | LiDAR | `laser.launch.py` | real hardware and `lidar: true` in `hardware.yaml` |
 | ToF imager (`tof/pointcloud` in `tof_frame`) | `tof.launch.py`, 20 s after launch | real hardware and `sparkfun_sensor: true` in `hardware.yaml` |
 | Audio | `lekiwi_audio` | real hardware and `respeaker: true` in `hardware.yaml` |
-| Battery monitor and events (one process, `battery_nodes`) | `ina260_battery_monitor` | real hardware and `battery_monitor: true` in `hardware.yaml` |
+| Battery monitor and events (one process, `battery_nodes`): publishes what the battery service measured | `ina260_battery_monitor` | real hardware and `battery_monitor: true` in `hardware.yaml`; needs the `ina260-battery-monitor` systemd service (see that package's README), without it `/battery_state` stays silent |
 
 In simulation, control, the selected navigation path and optional diagnostics run. Enabled simulated sensors come from MuJoCo plugins; real sensor drivers, audio and the battery monitor are skipped. `sim:=true` also forces simulation time and mock hardware. The launch file turns off the controller's own `odom -> base_footprint`; the EKF publishes it.
 
