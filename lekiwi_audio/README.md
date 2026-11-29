@@ -52,7 +52,6 @@ ros2 run lekiwi_audio indicator_node --ros-args -p speaker_device:=plughw:CARD=<
 | `/waypoint_follow` on / off | "Waypoint following enabled" (or "No waypoints found") / "disabled" |
 | `/save_map` | "Saving map" (or "Error") |
 | `/battery_low`, `/battery_critical`, `/battery_full` | "Battery low", "Battery critical", "Battery full" |
-| `/charger_connected` on / off | "Charger connected" / "disconnected" |
 | Nav2 goal | "Goal reached", "Goal failed" or "Goal canceled" |
 
 To change what is said, edit the text in `phrases.yaml` and rebuild the package (`colcon build --packages-select lekiwi_audio`). The build renders any new or changed phrase and removes clips that are no longer used. To announce a new service, add it under `services:` in `phrases.yaml` and to the node's `services` parameter.
