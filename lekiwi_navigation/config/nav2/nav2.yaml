@@ -22,7 +22,7 @@
 
 /**/controller_server:
   ros__parameters:
-    controller_frequency: 20.0       # Hz
+    controller_frequency: 10.0       # Hz
     costmap_update_timeout: 0.30
     min_x_velocity_threshold: 0.001
     min_y_velocity_threshold: 0.001
@@ -47,8 +47,8 @@
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       time_steps: 28
-      model_dt: 0.05                # s; matches 1/controller_frequency
-      batch_size: 800              # reduced from 2000 for Pi5; 20 Hz doubles the per-second cost
+      model_dt: 0.1                 # s; matches 1/controller_frequency (0.05 at 20 Hz stalled MPPI at ~0.01 m/s)
+      batch_size: 1250             # reduced from 2000 for Pi5
       vx_std: 0.2
       vy_std: 0.2
       wz_std: 0.4
