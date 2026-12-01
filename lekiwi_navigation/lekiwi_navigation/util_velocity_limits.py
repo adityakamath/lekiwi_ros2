@@ -26,8 +26,8 @@ def velocity_overrides(teleop_path, params_path=None):
         with open(params_path) as stream:
             document = yaml.safe_load(stream)
         nav_params = document['/**/controller_server']['ros__parameters']
-        # a spin that stops late overshoots by (speed x latency): the params file may cap the spin speed below the yaw limit
-        cap = ((document.get('/**/behavior_server') or {}).get('ros__parameters') or {}).get('spin_max_rotational_vel')
+        # a spin that stops late overshoots by (speed x latency): the params file may set the spin speed below the yaw limit
+        cap = ((document.get('/**/behavior_server') or {}).get('ros__parameters') or {}).get('max_rotational_vel')
         if isinstance(cap, (int, float)) and not isinstance(cap, bool) and math.isfinite(cap) and cap > 0:
             spin = min(yaw, float(cap))
         plugin_ids = [plugin_id for plugin_id in nav_params['controller_plugins']

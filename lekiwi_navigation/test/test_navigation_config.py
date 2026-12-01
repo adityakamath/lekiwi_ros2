@@ -56,7 +56,7 @@ class TestNav2Yaml:
         smoother = self.cfg['/**/velocity_smoother']['ros__parameters']
         assert not {'vx_max', 'vx_min', 'vy_max', 'vy_min', 'wz_max', 'wz_min'} & mppi.keys()
         assert not {'max_velocity', 'min_velocity'} & smoother.keys()
-        assert 'max_rotational_vel' not in self.cfg['/**/behavior_server']['ros__parameters']
+        assert 'max_rotational_vel' in self.cfg['/**/behavior_server']['ros__parameters'], 'the spin speed is set here and capped by the teleop limit at launch'
 
     def test_robot_radius_set(self):
         local = self.cfg['/**/local_costmap']['local_costmap']['ros__parameters']['robot_radius']
@@ -234,7 +234,7 @@ class TestCrossFileVelocityConsistency:
             os.path.join(_PKG_SRC, '..', 'lekiwi_control', 'config', 'base_teleop.yaml'),
             os.path.join(_PKG_SRC, 'config', 'nav2', 'nav2.yaml'))
         cap = _load(os.path.join(_PKG_SRC, 'config', 'nav2', 'nav2.yaml'))[
-            '/**/behavior_server']['ros__parameters']['spin_max_rotational_vel']
+            '/**/behavior_server']['ros__parameters']['max_rotational_vel']
         assert 0 < cap <= self.limits[2]
         assert with_cap['behavior_server']['max_rotational_vel'] == cap
 

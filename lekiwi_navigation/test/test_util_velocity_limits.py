@@ -40,7 +40,7 @@ class TestVelocityLimits(unittest.TestCase):
             teleop.write_text(yaml.safe_dump({'/**/joy_teleop': {'ros__parameters': {'teleop': {'axis_mappings': axes}}}}))
 
             def derive(cap):
-                behavior = {} if cap is None else {'/**/behavior_server': {'ros__parameters': {'spin_max_rotational_vel': cap}}}
+                behavior = {} if cap is None else {'/**/behavior_server': {'ros__parameters': {'max_rotational_vel': cap}}}
                 params.write_text(yaml.safe_dump({'/**/controller_server': {'ros__parameters': {
                     'controller_plugins': ['FollowPath'],
                     'FollowPath': {'plugin': 'nav2_mppi_controller::MPPIController'}}}, **behavior}))

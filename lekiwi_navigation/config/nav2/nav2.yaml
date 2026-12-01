@@ -291,7 +291,7 @@
     transform_tolerance: 0.1
     simulate_ahead_time: 1.5
     min_rotational_vel: 0.4
-    spin_max_rotational_vel: 0.4   # rad/s cap on the spin speed (read by nav2.launch.py, not a Nav2 parameter): a spin stops late by about speed x 0.25 s, 0.8 rad/s overshot 90 degrees by 10 degrees, 0.4 by 3 to 5
+    max_rotational_vel: 0.4        # rad/s spin speed; nav2.launch.py applies the smaller of this and the teleop yaw limit. A spin stops late by about speed x 0.25 s: 0.8 overshot 90 degrees by 10 degrees, 0.4 by 3 to 5
     rotational_acc_lim: 3.4        # must match base_controller az_max (control.yaml)
 
 # Reads cmd_vel_raw (MPPI output) and rate-limits it before it reaches collision_monitor.
