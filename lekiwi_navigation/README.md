@@ -72,6 +72,32 @@ Saving a map (the `/save_map` service, bound to the Screenshot button) writes a 
 
 ## How it works
 
+```mermaid
+flowchart LR
+    W["wheel odometry<br/>/base_controller/odom"] --> EKF["EKF<br/>robot_localization"]
+    I["BNO055 IMU"] --> EKF
+    EKF -->|"odom -> base_footprint TF<br/>/odometry/filtered"| N2["Nav2<br/>planner, MPPI, velocity smoother"]
+    L["LiDAR /scan"] --> SL["slam_toolbox or AMCL"]
+    SL -->|"map -> odom TF"| N2
+    L --> N2
+    N2 -->|"/cmd_vel_smoothed"| SAFE["twist switch, then collision monitor<br/>(lekiwi_control)"]
+```
+
+Which of slam_toolbox and AMCL runs, and what it needs, follows from `mission` and `map_name`:
+
+```mermaid
+flowchart TD
+    S["mission, map_name"] --> E{"mission empty?"}
+    E -- "yes, map_name set" --> AMCL
+    E -- "yes, no map_name" --> MAP
+    E -- "no" --> W{"mission"}
+    W -- "map" --> MAP["slam_toolbox mapping from scratch<br/>+ map_saver_node"]
+    W -- "slam" --> NS["needs map_name and a saved<br/>.posegraph, or the launch stops"]
+    NS --> LOC["slam_toolbox localization on the saved map,<br/>keeps extending it + map_saver_node"]
+    W -- "amcl" --> NA["needs map_name and a saved map,<br/>or the launch stops"]
+    NA --> AMCL["map_server + AMCL<br/>static map, no extension, no map_saver_node"]
+```
+
 With the default hardware profile, the EKF fuses wheel odometry and the IMU into `/odometry/filtered`. With no map, slam_toolbox builds one and publishes `map -> odom`; with a saved map, slam_toolbox (which can keep extending it) or AMCL localizes on it. Nav2 then plans and drives. Its velocity commands go through the safety path described in the [`lekiwi_control` README](../lekiwi_control/README.md#how-it-works): the twist switch, then the collision monitor.
 
 The waypoint patrol is driven by three `SetBool` services, bound to joystick buttons in `lekiwi_control`:
@@ -82,11 +108,37 @@ The waypoint patrol is driven by three `SetBool` services, bound to joystick but
 | `/waypoint_follow` | `true` starts or resumes the patrol (looping per `wp_loops`), `false` pauses it |
 | `/reset_waypoints` | Cancels the patrol and clears all waypoints |
 
-A goal sent from RViz or Foxglove during a patrol is treated as a detour, and the patrol resumes afterwards. A waypoint that fails repeatedly is dropped. With `diagnostics:=true`, the patrol's progress is published on `/diagnostics`.
+```mermaid
+stateDiagram-v2
+    [*] --> Stopped
+    Stopped --> Patrolling: /waypoint_follow true (needs waypoints)
+    Patrolling --> Stopped: /waypoint_follow false, all passes done, or /reset_waypoints
+    Patrolling --> WaitingToResume: a leg fails, or another goal takes /navigate_to_pose
+    WaitingToResume --> Patrolling: /navigate_to_pose is free again
+    WaitingToResume --> Stopped: /waypoint_follow false, or /reset_waypoints
+```
+
+Stopping keeps the waypoints and the position, so the next start continues at the same waypoint; `/reset_waypoints` forgets both. A goal sent from RViz or Foxglove during a patrol is treated as a detour, and the patrol resumes afterwards. A waypoint that fails repeatedly is dropped. With `diagnostics:=true`, the patrol's progress is published on `/diagnostics`.
 
 ## Nav2 target tracker
 
 `nav2_target_node` shows and edits a planar target, and sends it to Nav2 as a goal. It starts with `nav2.launch.py` (so with normal navigation and robot bringup), inherits `use_sim_time` and the log level, and is configured in `config/nav2/nav2_target.yaml`. To see it, display `nav2_target_marker` as a Marker in Foxglove/RViz and enable TF axes for `nav2_target`.
+
+The node's status follows the drive mode:
+
+```mermaid
+stateDiagram-v2
+    [*] --> waiting_for_mode
+    waiting_for_mode --> teleop_attached: switch set to teleop
+    waiting_for_mode --> waiting_for_map_transform: switch set to Nav2
+    teleop_attached --> waiting_for_map_transform: switch set to Nav2
+    waiting_for_map_transform --> teleop_attached: switch set to teleop
+    waiting_for_map_transform --> waiting_for_mode: twist_switch_node gone
+    waiting_for_map_transform --> editing: map to base_footprint TF found, target pose set once
+    editing --> teleop_attached: switch set to teleop
+    teleop_attached --> waiting_for_mode: twist_switch_node gone
+    editing --> waiting_for_mode: twist_switch_node gone
+```
 
 **Teleop mode.** The target is attached to the robot (`base_footprint -> nav2_target`, identity) and no map TF is needed.
 
@@ -122,6 +174,26 @@ To submit a pose chosen elsewhere, publish its final map pose once. For example,
 ```bash
 ros2 topic pub --once /nav2_target_goal_input geometry_msgs/msg/PoseStamped \
    "{header: {frame_id: map}, pose: {position: {x: 1.0, y: 2.0}, orientation: {z: 0.70710678, w: 0.70710678}}}"
+```
+
+The goal's own state, on `nav2_target_goal_status`:
+
+```mermaid
+stateDiagram-v2
+    [*] --> idle
+    idle --> sending: submitted
+    sending --> active: Nav2 accepts
+    sending --> rejected: Nav2 rejects
+    sending --> unknown: transport error
+    active --> succeeded
+    active --> failed
+    active --> canceled
+    active --> unknown: transport error or unexpected status
+    unknown --> idle: /nav2_send_goal false, after inspecting Nav2
+    rejected --> sending: submitted again
+    succeeded --> sending: submitted again
+    failed --> sending: submitted again
+    canceled --> sending: submitted again
 ```
 
 - A successful service response means the submission started, not that Nav2 accepted or reached the goal. With audio enabled it announces "Sending navigation goal", or "Navigation goal rejected".

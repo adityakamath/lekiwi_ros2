@@ -58,6 +58,21 @@ To change what is said, edit the text in `phrases.yaml` and rebuild the package 
 
 ## How it works
 
+```mermaid
+flowchart LR
+    subgraph build["at colcon build"]
+        P["config/phrases.yaml"] --> RP["render_phrases<br/>Kokoro voice"]
+        RP --> WAV["sounds/<br/>one WAV per phrase, named by a short hash<br/>unused clips removed"]
+    end
+    subgraph run["indicator_node at run time"]
+        SE["service events<br/>/emergency_stop, /twist_switch, ...<br/>via each service's _service_event topic"] --> PH["phrase for the outcome"]
+        GS["Nav2 goal status<br/>navigate_to_pose/_action/status"] --> PH
+        PH --> CL["clip with the phrase's hash"]
+        CL --> AP["aplay on the speaker"]
+    end
+    WAV -.->|"installed with the package"| CL
+```
+
 The node listens to each service's introspection topic (`<service>/_service_event`) and to the Nav2 `_action/status` topics, and plays the clip for the phrase configured for that outcome. When it starts it announces the current state of the e-stop, mode, waypoint and battery services. Clips are named after a short hash of the phrase text; rendering skips clips that already exist.
 
 ## Tests

@@ -75,19 +75,26 @@ The rest of the system is configured in the packages that own it; see their READ
 
 ## How it works
 
-`lekiwi.launch.py` includes the other packages' launch files and passes the shared arguments on, so each keeps its own defaults:
+`lekiwi.launch.py` includes the other packages' launch files and passes the shared arguments on, so each keeps its own defaults. The conditions come from `hardware.yaml` and the launch arguments:
 
-| Started | By | Condition |
-|---------|----|-----------|
-| Control and teleop | `lekiwi_control` | always (MuJoCo model with `sim:=true`) |
-| EKF | `lekiwi_navigation` | always; wheel odometry + IMU by default (`fusion_mode:=odom` with `imu: false`) |
-| SLAM or AMCL, Nav2, waypoint patrol and target tracker | `lekiwi_navigation` | `lidar: true` |
-| Gemini 2 driver and streaming helpers | `gemini2.launch.py` | real hardware, `gemini2: true`; streaming follows `enable_camera` |
-| Diagnostic aggregator | this package | `diagnostics:=true` |
-| LiDAR | `laser.launch.py` | real hardware and `lidar: true` in `hardware.yaml` |
-| ToF imager (`tof/pointcloud` in `tof_frame`) | `tof.launch.py`, 20 s after launch | real hardware and `sparkfun_sensor: true` in `hardware.yaml` |
-| Audio | `lekiwi_audio` | real hardware and `respeaker: true` in `hardware.yaml` |
-| Battery monitor and events (one process, `battery_nodes`): publishes what the battery service measured | `ina260_battery_monitor` | real hardware and `battery_monitor: true` in `hardware.yaml`; needs the `ina260-battery-monitor` systemd service (see that package's README), without it `/battery_state` stays silent |
+```mermaid
+flowchart TD
+    L["lekiwi.launch.py<br/>reads hardware.yaml"] --> C["lekiwi_control<br/>control and teleop<br/>(MuJoCo model with sim:=true)"]
+    L --> Q{"lidar?"}
+    Q -- "true" --> N["lekiwi_navigation<br/>EKF, SLAM or AMCL, Nav2,<br/>waypoint patrol, target tracker"]
+    Q -- "false" --> E["EKF only"]
+    L -->|"diagnostics:=true"| D["diagnostic aggregator"]
+    L --> SQ{"sim:=true?"}
+    SQ -- "yes" --> S["nothing more: the sensors come from<br/>MuJoCo plugins, and there is no LiDAR driver,<br/>ToF imager, audio, battery monitor or camera driver"]
+    SQ -- "no: real hardware" --> R(("real robot"))
+    R -->|"lidar: true"| LD["laser.launch.py<br/>LD06 LiDAR"]
+    R -->|"sparkfun_sensor: true<br/>after 20 s"| T["tof.launch.py<br/>ToF imager"]
+    R -->|"respeaker: true"| A["lekiwi_audio"]
+    R -->|"battery_monitor: true"| B["ina260_battery_monitor<br/>(battery_nodes, one process)"]
+    R -->|"gemini2: true<br/>streaming follows enable_camera"| G["gemini2.launch.py<br/>Gemini 2 driver"]
+```
+
+The battery nodes only publish what the `ina260-battery-monitor` systemd service measured (see that package's README); without the service `/battery_state` stays silent. The ToF imager waits 20 s because its start-up stalls the shared I2C bus until the controllers are active.
 
 In simulation, control, the selected navigation path and optional diagnostics run. Enabled simulated sensors come from MuJoCo plugins; real sensor drivers, audio and the battery monitor are skipped. `sim:=true` also forces simulation time and mock hardware. The launch file turns off the controller's own `odom -> base_footprint`; the EKF publishes it.
 

@@ -19,6 +19,24 @@ Simulation of the mobile base, tray and configured sensors, generated from the b
 | `config/` | Physics and servo parameters, ROS plugin configuration, camera rate, laser filters |
 | `mjcf/` | MJCF sources, the `scenes/` and the pre-built `lekiwi_base.xml` model |
 
+## How it fits together
+
+The model is generated from the robot description, then used by the standalone tools or by the ROS simulation:
+
+```mermaid
+flowchart LR
+    HW["hardware.yaml"] --> BM["build_mujoco_models"]
+    XA["base.urdf.xacro<br/>lekiwi_description"] --> BM
+    CY["control.yaml<br/>wheel geometry"] --> BM
+    MY["config/mujoco.yaml<br/>physics, servos, sensors"] --> BM
+    BM --> MJ["MJCF robot model<br/>+ the selected scene"]
+    MJ --> SA["standalone, no ROS<br/>simulation.py, mujoco_preview,<br/>benchmark_mujoco"]
+    MJ --> RN["ROS: mujoco_ros2_control node<br/>sim:=true"]
+    RN --> RAW["plugin outputs<br/>/scan_raw, /tof/pointcloud_raw, camera images,<br/>ground-truth pose, emergency stop"]
+    RAW --> HP["helper nodes<br/>laser_filters, tof_pointcloud,<br/>gemini2_depth, gemini2_cloud"]
+    HP --> OUT["/scan, /tof/pointcloud,<br/>/gemini2/depth/image_raw, colored cloud"]
+```
+
 ## Simplified meshes
 
 MuJoCo's STL loader accepts at most 200,000 faces per mesh. The chassis now uses

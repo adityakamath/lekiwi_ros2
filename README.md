@@ -34,29 +34,53 @@ to match the fitted hardware, then launch normally. All switches default to `tru
 | `shelf` | Tray and shelf spacers together |
 
 The switches are independent. Bringup passes the selected file to control, Xacro and
-MuJoCo generation. Missing keys use defaults; unknown keys and non-boolean values
+MuJoCo generation:
+
+```mermaid
+flowchart LR
+    H[("hardware.yaml")] --> BR["lekiwi_bringup"]
+    BR -->|"which drivers and nodes to start"| ST["LiDAR, ToF imager, audio,<br/>battery monitor, Gemini 2, navigation"]
+    BR -->|"passes the file"| CT["lekiwi_control"]
+    CT --> XA["Xacro: the URDF with only<br/>the fitted assemblies"]
+    CT --> CTL["which controllers start"]
+    CT -->|"sim:=true"| MJ["MuJoCo model generation"]
+```
+
+Missing keys use defaults; unknown keys and non-boolean values
 are rejected. For another profile, use `hardware_config:=/path/to/hardware.yaml`.
 Runtime options such as `sim`, `mission`, `pointcloud` and `joy` remain launch arguments.
 An explicit pre-built `mujoco_model` must already match the hardware profile.
 
 ## How it fits together
 
-```text
-joystick (/joy) -> joy_teleop -- /cmd_vel_teleop ---------.
-                                                           v
-Nav2 (planner, MPPI, velocity smoother) -- /cmd_vel_smoothed -> twist_switch_node
-                                                                      | /cmd_vel_presafety
-                                                                      v
-                                                              collision_monitor
-                                                                      | /base_controller/cmd_vel
-                                                                      v
-  omni_wheel_drive_controller -> ros2_control -> sts_hardware_interface -> 3 STS3215 wheel servos
+The velocity path. Both sources pass the twist switch and the collision monitor, so the monitor limits teleop as well as Nav2:
 
-wheels -- /base_controller/odom ------.
-BNO055 -- /imu_sensor_broadcaster/imu -+-> ekf_node -> odom->base_footprint TF, /odometry/filtered -> Nav2
-LD06 LiDAR -- /scan -> slam_toolbox or AMCL (map->odom), Nav2 costmaps, collision_monitor
-Gemini 2 -- /gemini2/* (color, registered depth; optional colored cloud and camera IMU, both off by default)
-VL53L5CX ToF imager -- /tof/pointcloud (8x8 points in tof_frame, facing up)
+```mermaid
+flowchart LR
+    J["joystick /joy"] --> JT["joy_teleop"]
+    JT -->|"/cmd_vel_teleop"| TS["twist_switch_node"]
+    N2["Nav2<br/>planner, MPPI, velocity smoother"] -->|"/cmd_vel_smoothed"| TS
+    TS -->|"/cmd_vel_presafety"| CM["collision_monitor"]
+    CM -->|"/base_controller/cmd_vel"| OD["omni_wheel_drive_controller"]
+    OD --> RC["ros2_control"]
+    RC --> STS["sts_hardware_interface"]
+    STS --> SV["3 STS3215 wheel servos"]
+```
+
+Without a LiDAR there is no collision monitor, and the twist switch publishes straight to `/base_controller/cmd_vel`.
+
+Sensors, odometry and frames:
+
+```mermaid
+flowchart LR
+    WO["wheels<br/>/base_controller/odom"] --> EKF["ekf_node"]
+    IMU["BNO055<br/>/imu_sensor_broadcaster/imu"] --> EKF
+    EKF -->|"odom -> base_footprint TF<br/>/odometry/filtered"| N2["Nav2"]
+    LD["LD06 LiDAR<br/>/scan"] --> SL["slam_toolbox or AMCL<br/>map -> odom TF"]
+    LD --> N2
+    LD --> CM["collision_monitor"]
+    G["Gemini 2<br/>/gemini2/*: color, registered depth<br/>(colored cloud and camera IMU: off by default)"]
+    T["VL53L5CX ToF imager<br/>/tof/pointcloud<br/>8x8 points in tof_frame, facing up"]
 ```
 
 | Term | Meaning |

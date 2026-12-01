@@ -67,7 +67,18 @@ run the joystick publisher externally.
 
 **`gemini2_imu_broadcaster.yaml`** configures the simulation-only camera IMU broadcaster. It reads sensor interfaces supplied by `mujoco_ros2_control`, separately from the base BNO055 broadcaster. With streaming enabled, it publishes `/gemini2/gyro_accel/sample`.
 
-**Start-up.** `control.launch.py` starts the controllers one after another: the joint-state broadcaster first, then the others.
+**Start-up.** `control.launch.py` starts the controllers one after another, each when the previous spawner has finished (concurrent loads race in the controller manager):
+
+```mermaid
+flowchart LR
+    CM["controller manager<br/>starts"] --> J["joint_state_broadcaster"]
+    J --> B["base_controller"]
+    B --> I["imu_sensor_broadcaster<br/>if imu: true"]
+    I --> G["gemini2_imu_broadcaster<br/>MuJoCo with the camera enabled"]
+    G --> SI["state_interfaces_broadcaster<br/>real hardware with diagnostics:=true"]
+```
+
+With `diagnostics:=true` on real hardware, the motor diagnostics node (and the IMU one with `imu: true`) start 3 s after `control.launch.py` starts.
 
 **`control.yaml`** sets the controller manager and the `OmniWheelDriveController`: three wheels at 60°, 180° and 300°, robot radius and wheel radius. The MuJoCo model reads its wheel geometry from here too. The controller enforces no speed limits.
 
@@ -82,6 +93,27 @@ Velocity commands take one path: `joy_teleop` publishes on `/cmd_vel_teleop`, Na
 | `twist_switch_node` | Selects between teleop and Nav2 commands through the `/twist_switch` service |
 | `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch` and `/waypoint_follow` flip on each press, and stay in sync when the services are called from elsewhere. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/_service_event` replays it) |
 | `collision_toggle_node` | While the R1 button is held, disables the collision monitor's predictive stop; releasing it re-enables it |
+
+What the joystick buttons call. Three of them go through `bool_toggle_node`; the others call the target service directly; R1 only acts while held:
+
+```mermaid
+flowchart LR
+    subgraph via["through bool_toggle_node: each press flips the state"]
+        direction LR
+        B["B"] --> TB["emergency_stop_toggle"] --> ES["/emergency_stop<br/>hardware interface"]
+        X["X"] --> TX["twist_switch_toggle"] --> TW["/twist_switch<br/>twist_switch_node"]
+        A["A"] --> TA["waypoint_follow_toggle"] --> WF["/waypoint_follow<br/>waypoint_recorder_node"]
+    end
+    subgraph direct["called directly by joy_teleop"]
+        direction LR
+        Y["Y"] --> RW["/record_waypoint"]
+        SE["Settings"] --> RS["/reset_waypoints"]
+        RJ["Right joystick press (8)"] --> SG["/nav2_send_goal"]
+        SS["Screenshot"] --> SM["/save_map"]
+    end
+    R1["R1 (held)"] --> CT["collision_toggle_node"]
+    CT -->|"FootprintApproach.enabled = false<br/>back to true on release"| CMON["collision_monitor"]
+```
 
 In `mujoco` mode the launch file uses `mujoco_ros2_control`'s own control node, which runs the simulation in the same process, generates the model with `lekiwi_mujoco` and adds the simulated LiDAR filter, the ToF cloud rotation, the camera helpers and the ground-truth pose. See the [`lekiwi_mujoco` README](../lekiwi_mujoco/README.md).
 
