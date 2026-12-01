@@ -58,7 +58,7 @@ and streaming to be enabled. Motor/IMU hardware diagnostics run only on real har
 
 **`urdf_config.yaml`** sets the serial port, wheel IDs (7/8/9), mock mode and
 servo profile. Its `internal_control_period` is 10; direct Xacro has a default of 20.
-`sts_serial_port` and `use_mock` can override the file at launch.
+`sts_serial_port` and `use_mock` can override the file at launch. `proportional_acc_max` is the wheel servos' acceleration, and also their deceleration: at 25 the base took 0.9 s and coasted 11 cm to stop from 0.2 m/s (a deceleration of 0.2 m/s²), and a 90° spin overshot by 17°; at 100 (about 0.8 m/s²) it coasts 4 cm and the spin overshoots by 10° at 0.8 rad/s.
 
 **`base_teleop.yaml`** maps `/joy` to drive commands and services. Its axis-scale
 magnitudes supply the base speed limits to Nav2 and standalone simulation.

@@ -21,9 +21,15 @@ def velocity_overrides(teleop_path, params_path=None):
         limits.append(abs(float(scale)))
     x, y, yaw = limits
     plugin_ids = ['FollowPath']
+    spin = yaw
     if params_path is not None:
         with open(params_path) as stream:
-            nav_params = yaml.safe_load(stream)['/**/controller_server']['ros__parameters']
+            document = yaml.safe_load(stream)
+        nav_params = document['/**/controller_server']['ros__parameters']
+        # a spin that stops late overshoots by (speed x latency): the params file may cap the spin speed below the yaw limit
+        cap = ((document.get('/**/behavior_server') or {}).get('ros__parameters') or {}).get('spin_max_rotational_vel')
+        if isinstance(cap, (int, float)) and not isinstance(cap, bool) and math.isfinite(cap) and cap > 0:
+            spin = min(yaw, float(cap))
         plugin_ids = [plugin_id for plugin_id in nav_params['controller_plugins']
                       if nav_params[plugin_id]['plugin'] == 'nav2_mppi_controller::MPPIController']
         if not plugin_ids:
@@ -37,6 +43,6 @@ def velocity_overrides(teleop_path, params_path=None):
         })
     return {
         'controller_server': controller_limits,
-        'behavior_server': {'max_rotational_vel': yaw},
+        'behavior_server': {'max_rotational_vel': spin},
         'velocity_smoother': {'max_velocity': limits, 'min_velocity': [-v for v in limits]},
     }

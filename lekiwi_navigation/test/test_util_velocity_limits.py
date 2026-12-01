@@ -32,6 +32,25 @@ class TestVelocityLimits(unittest.TestCase):
                     self.assertEqual(result['controller_server'][f'FollowPath.{axis}_max'], value)
                     self.assertEqual(result['controller_server'][f'FollowPath.{axis}_min'], -value)
 
+    def test_a_spin_cap_in_the_params_file_lowers_the_spin_speed_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            teleop, params = Path(directory) / 'teleop.yaml', Path(directory) / 'nav2.yaml'
+            axes = {name: {'scale': scale, 'offset': 0} for name, scale in zip(
+                ('twist-linear-x', 'twist-linear-y', 'twist-angular-z'), (.2, .2, .8))}
+            teleop.write_text(yaml.safe_dump({'/**/joy_teleop': {'ros__parameters': {'teleop': {'axis_mappings': axes}}}}))
+
+            def derive(cap):
+                behavior = {} if cap is None else {'/**/behavior_server': {'ros__parameters': {'spin_max_rotational_vel': cap}}}
+                params.write_text(yaml.safe_dump({'/**/controller_server': {'ros__parameters': {
+                    'controller_plugins': ['FollowPath'],
+                    'FollowPath': {'plugin': 'nav2_mppi_controller::MPPIController'}}}, **behavior}))
+                return velocity_overrides(teleop, params)
+            self.assertEqual(derive(0.4)['behavior_server']['max_rotational_vel'], 0.4)
+            self.assertEqual(derive(2.0)['behavior_server']['max_rotational_vel'], 0.8)   # never above the teleop limit
+            self.assertEqual(derive(None)['behavior_server']['max_rotational_vel'], 0.8)
+            self.assertEqual(derive(0)['behavior_server']['max_rotational_vel'], 0.8)      # a non-positive cap is ignored
+            self.assertEqual(derive(0.4)['controller_server']['FollowPath.wz_max'], 0.8)   # navigation keeps the full yaw rate
+
     def test_custom_mppi_plugin_id_receives_limits(self):
         with tempfile.TemporaryDirectory() as directory:
             teleop = Path(directory) / 'teleop.yaml'

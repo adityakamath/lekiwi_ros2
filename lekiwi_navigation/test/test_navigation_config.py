@@ -229,6 +229,15 @@ class TestCrossFileVelocityConsistency:
         bs = self.overrides['behavior_server']
         assert bs['max_rotational_vel'] == self.limits[2]
 
+    def test_the_shipped_spin_cap_is_applied_and_never_exceeds_the_teleop_limit(self):
+        with_cap = velocity_overrides(
+            os.path.join(_PKG_SRC, '..', 'lekiwi_control', 'config', 'base_teleop.yaml'),
+            os.path.join(_PKG_SRC, 'config', 'nav2', 'nav2.yaml'))
+        cap = _load(os.path.join(_PKG_SRC, 'config', 'nav2', 'nav2.yaml'))[
+            '/**/behavior_server']['ros__parameters']['spin_max_rotational_vel']
+        assert 0 < cap <= self.limits[2]
+        assert with_cap['behavior_server']['max_rotational_vel'] == cap
+
     def test_velocity_smoother_limits_match_teleop(self):
         vs = self.overrides['velocity_smoother']
         assert list(vs['max_velocity']) == self.limits
