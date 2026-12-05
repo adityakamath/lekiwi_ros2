@@ -17,7 +17,7 @@ The `ros2_control` setup for LeKiwi: the wheel and IMU controllers, joystick tel
 
 ## Requirements
 
-- ROS 2 Kilted with `ros2_control`, `ros2_controllers` (`omni_wheel_drive_controller`, `joint_state_broadcaster`, `imu_sensor_broadcaster`), `joy` and `joy_teleop`.
+- ROS 2 Jazzy with `ros2_control`, `ros2_controllers` (`omni_wheel_drive_controller`, `joint_state_broadcaster`, `imu_sensor_broadcaster`), `joy` and `joy_teleop`.
 - The hardware interfaces [`sts_hardware_interface`](https://github.com/adityakamath/sts_hardware_interface) and [`bno055_hardware_interface`](https://github.com/adityakamath/bno055_hardware_interface), from `modules/`.
 - For `ros2_control_hardware_type:=mujoco`: `lekiwi_mujoco` and the [simulation packages](../lekiwi_mujoco/README.md#requirements).
 

@@ -10,7 +10,6 @@ The top-level launch files for LeKiwi. One command starts the whole system (cont
 | `launch/laser.launch.py` | The LD06 LiDAR driver, with an optional custom scan filter |
 | `launch/tof.launch.py` | The VL53L5CX ToF imager (`tof_imager_ros`), configured and activated on start (`lekiwi.launch.py` starts it 20 s after launch) |
 | `launch/gemini2.launch.py` | The Orbbec Gemini 2 driver for the base (calls the driver's `reboot_device` if no depth frame arrives within 10 s of start) |
-| `patches/orbbec-kilted-*.patch` | Two patches for building the Orbbec driver on Kilted: QoS API and `-Werror` ([build steps](#gemini-2-driver-real-robot-only)) |
 | `config/hardware.yaml` | Fitted assemblies and sensor switches |
 | `config/laser.yaml` | LiDAR serial port and settings |
 | `config/gemini2.yaml`, `src/pcl_compressor_node.cpp` | Real camera stream settings (resolution, frame rates, depth registration, filters, laser power, optional IMU) and Cloudini compression for the camera cloud |
@@ -100,37 +99,7 @@ In simulation, control, the selected navigation path and optional diagnostics ru
 
 ## Gemini 2 driver (real robot only)
 
-Build [OrbbecSDK_ROS2](https://github.com/orbbec/OrbbecSDK_ROS2) from source (Kilted has no apt package). It is the submodule `modules/OrbbecSDK_ROS2`, pinned to a tested commit. Two patches from this repository are applied to it: `orbbec-kilted-qos.patch` moves an example node to the current `rclcpp::QoS` API, and `orbbec-kilted-werror.patch` stops Kilted's `message_filters` deprecation warnings from failing the build (the package compiles with `-Werror`). Once both are applied, a plain `colcon build` of the workspace builds it. The submodule is configured with `ignore = dirty`, so the applied patches do not show up as changes.
-
-```bash
-sudo apt-get update
-sudo apt-get install libgflags-dev nlohmann-json3-dev libgoogle-glog-dev libdw-dev libssl-dev \
-  ros-kilted-backward-ros ros-kilted-image-transport ros-kilted-image-transport-plugins \
-  ros-kilted-image-publisher ros-kilted-camera-info-manager ros-kilted-diagnostic-updater \
-  ros-kilted-statistics-msgs ros-kilted-xacro
-
-cd ~/ros2_ws/src/lekiwi_ros2
-git submodule update --init modules/OrbbecSDK_ROS2
-git -C modules/OrbbecSDK_ROS2 apply ../../lekiwi_bringup/patches/orbbec-kilted-qos.patch \
-  ../../lekiwi_bringup/patches/orbbec-kilted-werror.patch
-cd ~/ros2_ws
-rosdep install --from-paths src/lekiwi_ros2/modules/OrbbecSDK_ROS2 --ignore-src -r -y --rosdistro kilted
-CMAKE_BUILD_PARALLEL_LEVEL=2 colcon build \
-  --packages-select orbbec_camera_msgs orbbec_description orbbec_camera \
-  --executor sequential --symlink-install \
-  --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
-source install/setup.bash
-```
-
-Then install the [Orbbec USB rules](https://github.com/orbbec/OrbbecSDK_ROS2#registration-script-required) and reconnect the camera:
-
-```bash
-sudo cp src/lekiwi_ros2/modules/OrbbecSDK_ROS2/orbbec_camera/scripts/99-obsensor-libusb.rules /etc/udev/rules.d/
-sudo udevadm control --reload-rules
-sudo udevadm trigger --subsystem-match=usb
-```
-
-The real camera is started by `gemini2.launch.py`; `sim:=true` and `enable_camera:=false` do not need the driver.
+The Gemini 2 driver is not covered on this branch. Launch with `enable_camera:=false`.
 
 ## ToF imager
 
@@ -149,7 +118,7 @@ The ToF imager starts 20 s after launch, once the controllers are active. It rea
 
 ## Raspberry Pi 5 system settings
 
-Per-robot operating-system settings (not part of the repository) used on the reference robot, a Raspberry Pi 5 with Ubuntu 24.04 and Kilted:
+Per-robot operating-system settings (not part of the repository) used on the reference robot, a Raspberry Pi 5 with Ubuntu 24.04:
 
 | Setting | Where | Purpose |
 |---------|-------|---------|

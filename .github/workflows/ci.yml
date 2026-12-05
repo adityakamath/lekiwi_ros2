@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ros_distro: [kilted, jazzy, lyrical]
+        ros_distro: [jazzy]
     runs-on: ubuntu-latest
     container: ros:${{ matrix.ros_distro }}
     timeout-minutes: 15
@@ -74,11 +74,6 @@ jobs:
           # themselves stub out the actual model - so these still need to be installed here.
           pip install --break-system-packages --ignore-installed -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt
 
-      - name: Install the MuJoCo plugin build dependencies
-        # For modules/mujoco_ros2_plugins (C++), which needs mujoco_ros2_control_plugins: kilted only.
-        if: matrix.ros_distro == 'kilted'
-        run: apt-get install -y --no-install-recommends build-essential cmake ros-kilted-mujoco-ros2-control-plugins ros-kilted-ament-cmake-gtest ros-kilted-ament-cmake-pytest
-
       - name: colcon build
         # --packages-ignore is required, not optional cleanup: lekiwi_bringup/lekiwi_control's
         # package.xml declare ldlidar_ros2/sts_hardware_interface/bno055_hardware_interface/
@@ -87,22 +82,11 @@ jobs:
         # install output unless explicitly ignored. OrbbecSDK_ROS2 is ignored for the same reason.
         run: |
           . /opt/ros/${{ matrix.ros_distro }}/setup.sh
-          # mujoco_ros2_plugins (C++, needs mujoco_ros2_control_plugins) is built on kilted only.
-          if [ "${{ matrix.ros_distro }}" = kilted ]; then ESTOP=mujoco_ros2_plugins; SKIP=; else ESTOP=; SKIP=mujoco_ros2_plugins; fi
           colcon build --packages-select \
             lekiwi_control lekiwi_navigation lekiwi_description lekiwi_mujoco lekiwi_bringup lekiwi_audio \
-            $ESTOP \
             --packages-ignore \
               orbbec_camera orbbec_camera_msgs orbbec_description \
-              sts_hardware_interface bno055_hardware_interface ldlidar_ros2 ina260_battery_monitor tof_imager_ros $SKIP
-
-      - name: mujoco_ros2_plugins tests
-        if: matrix.ros_distro == 'kilted'
-        run: |
-          . /opt/ros/kilted/setup.sh
-          . install/setup.sh
-          colcon test --packages-select mujoco_ros2_plugins --event-handlers console_direct+
-          colcon test-result --verbose
+              sts_hardware_interface bno055_hardware_interface ldlidar_ros2 ina260_battery_monitor tof_imager_ros mujoco_ros2_plugins
 
       - name: pytest
         # Run launch wiring and model checks without starting hardware drivers.
@@ -116,18 +100,6 @@ jobs:
             src/lekiwi_ros2/lekiwi_mujoco/test \
             src/lekiwi_ros2/lekiwi_audio/test \
             src/lekiwi_ros2/lekiwi_bringup/test
-
-      - name: basedpyright (lekiwi_control)
-        # kilted only - basedpyright needs rclpy/message packages importable (hence running
-        # here, post colcon-build, not in the pip-only lint job above), and running it twice
-        # per push for the same source tree isn't worth the extra CI minutes unless kilted
-        # and jazzy's generated stubs actually diverge.
-        if: matrix.ros_distro == 'kilted'
-        run: |
-          . /opt/ros/${{ matrix.ros_distro }}/setup.sh
-          . install/setup.sh
-          pip install --break-system-packages --ignore-installed basedpyright
-          cd src/lekiwi_ros2 && basedpyright lekiwi_control/lekiwi_control
 
   mujoco:
     name: MuJoCo models and keyboard (${{ matrix.os }})

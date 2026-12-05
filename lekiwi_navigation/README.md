@@ -19,7 +19,7 @@ Navigation for LeKiwi: sensor fusion, mapping, localization, path planning and p
 
 ## Requirements
 
-ROS 2 Kilted with `navigation2`, `nav2_bringup`, `slam_toolbox` and `robot_localization`, and Pillow (`python3-pil`) for the map saver. Full navigation expects `/scan`, `/base_controller/odom` and the BNO055 IMU, and sends velocity commands through `lekiwi_control`'s twist switch and collision monitor path.
+ROS 2 Jazzy with `navigation2`, `nav2_bringup`, `slam_toolbox` and `robot_localization`, and Pillow (`python3-pil`) for the map saver. Full navigation expects `/scan`, `/base_controller/odom` and the BNO055 IMU, and sends velocity commands through `lekiwi_control`'s twist switch and collision monitor path.
 
 ## Running
 
@@ -64,7 +64,7 @@ ros2 launch lekiwi_navigation navigation.launch.py mission:=slam map_name:=livin
 
 **Composition.** With `use_composition:=true` the container loads `params_file`, so the nodes have the same parameters as when run separately; `waypoint_recorder_node` and `nav2_target_node` always run as their own processes.
 
-**Inflation.** The local and global inflation radii are 0.20 m and 0.25 m, and the robot radius is 0.17 m. `inflation_radius` is measured from the obstacle to the robot centre. At start-up Nav2 Kilted's SmacPlanner2D may log an optimization warning about non-circular footprints; this is expected.
+**Inflation.** The local and global inflation radii are 0.20 m and 0.25 m, and the robot radius is 0.17 m. `inflation_radius` is measured from the obstacle to the robot centre. At start-up Nav2's SmacPlanner2D may log an optimization warning about non-circular footprints; this is expected.
 
 ### Maps and zones
 

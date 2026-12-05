@@ -108,9 +108,7 @@ The VL53L5CX is simulated in the ROS simulation only, with the same plugin as th
 ## Requirements
 
 - Python packages installed into your active Python environment (for ROS simulation, use the interpreter that ROS and colcon use): `pip install -r requirements.txt` (`mujoco` 3.13.0, `numpy`, `xacro`, `PyYAML`). Add `pytest<8` to run the tests.
-- For the ROS simulation only, on Kilted:
-  - `sudo apt install ros-kilted-mujoco-ros2-control ros-kilted-mujoco-ros2-control-plugins ros-kilted-mujoco-3d-lidar ros-kilted-laser-filters` (0.1.2 or newer; older releases have no camera or native lidar plugin)
-  - [mujoco_ros2_plugins](../modules/mujoco_ros2_plugins/README.md), from the `modules/` submodule, built in the same workspace. It provides the simulated emergency-stop service (default `/emergency_stop`; configurable with `mujoco_plugins.emergency_stop_plugin.service_name`).
+- The ROS simulation (`sim:=true`) is not supported on this branch: `mujoco_3d_lidar` is not released for Jazzy. The standalone tools below work.
 
 ## Running
 
