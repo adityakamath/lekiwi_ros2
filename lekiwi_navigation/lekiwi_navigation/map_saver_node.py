@@ -20,12 +20,15 @@ Parameters:
 
 import math
 import os
+import signal
 import yaml
 from datetime import datetime
 
 from PIL import Image
 
 import rclpy
+from rclpy.executors import SingleThreadedExecutor
+from rclpy.signals import SignalHandlerOptions
 from rclpy._rclpy_pybind11.service_introspection import ServiceIntrospectionState
 from rclpy.node import Node
 from rclpy.qos import qos_profile_services_default
@@ -242,13 +245,21 @@ class MapSaverNode(Node):
 
 def main(args=None):
     """Initialize rclpy, spin MapSaverNode, and shut down cleanly."""
-    rclpy.init(args=args)
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    stop = []
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, lambda *_: stop.append(True))
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
     node = MapSaverNode()
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
     try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
+        while not stop and rclpy.ok():
+            executor.spin_once(timeout_sec=0.5)
     finally:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(signum, signal.SIG_IGN)  # ros2 launch repeats Ctrl+C; finish cleanup
+        executor.shutdown()
         node.destroy_node()
         rclpy.try_shutdown()
 

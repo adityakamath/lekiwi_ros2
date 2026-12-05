@@ -209,7 +209,7 @@ The most common arguments for `lekiwi.launch.py` (`--show-arguments` lists them 
 
 Which sensors are fitted comes from `hardware.yaml`. With the default profile, bringup launches full navigation and the collision-monitor velocity path; real sensor drivers and battery monitoring are skipped in simulation. Without a LiDAR (`lidar: false`) only the EKF runs and commands go straight to the base. Without an IMU (`imu: false`) use `fusion_mode:=odom`.
 
-Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). Real camera rates are configured in `lekiwi_bringup/config/gemini2.yaml` (color 15 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`lekiwi_bringup`](lekiwi_bringup/README.md#camera).
+Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). Real camera rates are configured in `lekiwi_bringup/config/gemini2.yaml` (color 10 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`lekiwi_bringup`](lekiwi_bringup/README.md#camera).
 
 ### Running with a namespace
 

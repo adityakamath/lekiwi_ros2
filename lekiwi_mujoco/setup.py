@@ -16,6 +16,8 @@ setup(
                       'PyYAML>=6,<7',
                       'xacro>=2.0,<3'],
     zip_safe=False, license='Apache-2.0',
+    extras_require={'test': ['pytest']},
+    tests_require=['pytest'],
     maintainer='Aditya Kamath (Kamath Robotics)', maintainer_email='adityakamath@live.com',
     description='LeKiwi MuJoCo simulation infrastructure without a ROS runtime requirement',
     entry_points={'console_scripts': [

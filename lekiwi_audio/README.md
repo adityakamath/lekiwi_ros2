@@ -54,6 +54,8 @@ ros2 run lekiwi_audio indicator_node --ros-args -p speaker_device:=plughw:CARD=<
 | `/battery_low`, `/battery_critical`, `/battery_full` | "Battery low", "Battery critical", "Battery full" |
 | Nav2 goal | "Goal reached", "Goal failed" or "Goal canceled" |
 
+A goal that is replaced by a newer one is not announced.
+
 To change what is said, edit the text in `phrases.yaml` and rebuild the package (`colcon build --packages-select lekiwi_audio`). The build renders any new or changed phrase and removes clips that are no longer used. To announce a new service, add it under `services:` in `phrases.yaml` and to the node's `services` parameter.
 
 ## How it works

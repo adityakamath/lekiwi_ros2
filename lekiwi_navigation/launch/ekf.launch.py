@@ -19,12 +19,21 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
-
 _EKF_CONFIGS = {
     'base': 'ekf.yaml',
     'imu':  'ekf_imu.yaml',
     'odom': 'ekf_odom.yaml',
 }
+
+
+def ekf_config(fusion_mode):
+    """Return the EKF config file for fusion_mode; lekiwi.launch.py also calls this."""
+    if fusion_mode not in _EKF_CONFIGS:
+        raise RuntimeError(
+            f"[ekf.launch.py] Unknown fusion_mode '{fusion_mode}'. "
+            f"Valid values: {list(_EKF_CONFIGS)}"
+        )
+    return _EKF_CONFIGS[fusion_mode]
 
 
 def _launch_arg_as_bool(context, name: str) -> bool:
@@ -45,12 +54,7 @@ def launch_setup(context, *args, **kwargs):
     use_sim_time = _launch_arg_as_bool(context, 'use_sim_time')
     prefix = LaunchConfiguration('frame_prefix').perform(context)
 
-    config_file = _EKF_CONFIGS.get(fusion_mode)
-    if config_file is None:
-        raise RuntimeError(
-            f"[ekf.launch.py] Unknown fusion_mode '{fusion_mode}'. "
-            f"Valid values: {list(_EKF_CONFIGS)}"
-        )
+    config_file = ekf_config(fusion_mode)
 
     return [
         Node(

@@ -14,6 +14,7 @@ goals, and battery events - see the DEFAULT_* constants below.
 
 from __future__ import annotations
 
+import signal
 import hashlib
 from pathlib import Path
 import queue
@@ -24,8 +25,9 @@ from action_msgs.msg import GoalStatus, GoalStatusArray
 from ament_index_python.packages import get_package_share_directory
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
+from rclpy.signals import SignalHandlerOptions
 from rclpy.duration import Duration
-from rclpy.executors import ExternalShutdownException
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import (
     DurabilityPolicy,
@@ -78,8 +80,8 @@ _GOAL_OUTCOME_KEYS = {
     GoalStatus.STATUS_CANCELED: 'canceled',
 }
 
-# CANCELED alongside another still-active goal means the action server preempted it, not a
-# deliberate stop - see GoalStatusWatcher.resolve.
+# A goal that ends while another is still active may have been preempted rather than stopped or
+# failed - see _was_superseded.
 _GOAL_ACTIVE_STATUSES = (
     GoalStatus.STATUS_ACCEPTED, GoalStatus.STATUS_EXECUTING, GoalStatus.STATUS_CANCELING,
 )
@@ -92,11 +94,23 @@ def _phrase_filename(phrase: str) -> str:
     return hashlib.sha1(phrase.encode('utf-8')).hexdigest()[:12] + '.wav'
 
 
-def _has_other_active_goal(status_list, exclude_goal_id: bytes) -> bool:
-    """True if some goal besides exclude_goal_id in status_list is still in flight."""
+def _was_superseded(status_list, ended) -> bool:
+    """
+    Check whether ``ended`` finished only because the action server preempted it.
+
+    A canceled goal counts if any other goal is still in flight. Nav2 aborts the goal it
+    preempts, so an aborted one counts only if a newer goal is in flight: a newer goal that is
+    itself rejected while an older one runs on is still announced.
+    """
+    if ended.status not in (GoalStatus.STATUS_CANCELED, GoalStatus.STATUS_ABORTED):
+        return False
+    stamp = (ended.goal_info.stamp.sec, ended.goal_info.stamp.nanosec)
     return any(
-        s.status in _GOAL_ACTIVE_STATUSES and bytes(s.goal_info.goal_id.uuid) != exclude_goal_id
-        for s in status_list
+        other.status in _GOAL_ACTIVE_STATUSES
+        and bytes(other.goal_info.goal_id.uuid) != bytes(ended.goal_info.goal_id.uuid)
+        and (ended.status == GoalStatus.STATUS_CANCELED
+             or (other.goal_info.stamp.sec, other.goal_info.stamp.nanosec) > stamp)
+        for other in status_list
     )
 
 
@@ -116,8 +130,7 @@ class GoalStatusWatcher:
             goal_id = bytes(status.goal_info.goal_id.uuid)
             if goal_id in self._announced:
                 continue
-            if (status.status == GoalStatus.STATUS_CANCELED
-                    and _has_other_active_goal(msg.status_list, goal_id)):
+            if _was_superseded(msg.status_list, status):
                 self._mark(goal_id)  # superseded by a newer goal - its outcome speaks instead
                 continue
             outcome = _GOAL_OUTCOME_KEYS.get(status.status)
@@ -312,15 +325,21 @@ class IndicatorNode(Node):
 
 def main(args=None):
     """Initialize rclpy, spin IndicatorNode, and shut down cleanly."""
-    rclpy.init(args=args)
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    stop = []
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, lambda *_: stop.append(True))
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
     node = IndicatorNode()
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
     try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        print('Received keyboard interrupt!')
-    except ExternalShutdownException:
-        print('Received external shutdown request!')
+        while not stop and rclpy.ok():
+            executor.spin_once(timeout_sec=0.5)
     finally:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(signum, signal.SIG_IGN)  # ros2 launch repeats Ctrl+C; finish cleanup
+        executor.shutdown()
         node.destroy_node()
         rclpy.try_shutdown()
 

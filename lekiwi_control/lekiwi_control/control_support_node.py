@@ -8,8 +8,10 @@ doesn't need to exist for this process to run - it no-ops gracefully if it doesn
 own _set_enabled.
 """
 
+import signal
 import rclpy
-from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
+from rclpy.signals import SignalHandlerOptions
+from rclpy.executors import MultiThreadedExecutor
 
 from lekiwi_control.bool_toggle_node import BoolToggleNode
 from lekiwi_control.collision_toggle_node import CollisionToggleNode
@@ -18,21 +20,28 @@ from lekiwi_control.twist_switch_node import TeleopSwitchNode
 
 def main(args=None):
     """Initialize rclpy, spin all three nodes on one MultiThreadedExecutor, and shut down cleanly."""
-    rclpy.init(args=args)
-    nodes = [BoolToggleNode(), TeleopSwitchNode(), CollisionToggleNode()]
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    stop = []
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, lambda *_: stop.append(True))
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
+    toggle = BoolToggleNode()
+    switch = TeleopSwitchNode()
+    collision = CollisionToggleNode()
     executor = MultiThreadedExecutor(num_threads=3)
-    for node in nodes:
-        executor.add_node(node)
+    executor.add_node(toggle)
+    executor.add_node(switch)
+    executor.add_node(collision)
     try:
-        executor.spin()
-    except KeyboardInterrupt:
-        print('Received keyboard interrupt!')
-    except ExternalShutdownException:
-        print('Received external shutdown request!')
+        while not stop and rclpy.ok():
+            executor.spin_once(timeout_sec=0.5)
     finally:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(signum, signal.SIG_IGN)  # ros2 launch repeats Ctrl+C; finish cleanup
         executor.shutdown()
-        for node in nodes:
-            node.destroy_node()
+        collision.destroy_node()
+        switch.destroy_node()
+        toggle.destroy_node()
         rclpy.try_shutdown()
 
 

@@ -3,6 +3,7 @@
   ros__parameters:
     # Filter settings
     frequency: 30.0      # Hz
+    print_diagnostics: true  # without it the topic frequency check never counts and reports ERROR
     sensor_timeout: 0.1  # s
     two_d_mode: false
 

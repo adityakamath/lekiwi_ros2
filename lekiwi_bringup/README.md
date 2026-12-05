@@ -64,7 +64,7 @@ The main arguments are in the [repository README](../README.md#launch-arguments)
 | File | What it sets |
 |------|--------------|
 | `config/hardware.yaml` | Independent hardware switches; defaults enable every group |
-| `config/gemini2.yaml` | The real camera stream: color (15 FPS) and depth (5 FPS) profiles, depth registration, filters, laser power and the optional IMU, plus the Cloudini topics, XYZ resolution (1 cm) and point filtering |
+| `config/gemini2.yaml` | The real camera stream: color (10 FPS) and depth (5 FPS) profiles, depth registration, filters, laser power and the optional IMU, plus the Cloudini topics, XYZ resolution (1 cm) and point filtering |
 | `config/laser.yaml` | LD06 serial port (`/dev/ttyLIDAR`), baud rate, range and the angle crop. `product_name` is `LDLiDAR_LD19` (the LD06 and LD19 are the same device) |
 | `config/tof.yaml` | `tof_imager_ros` parameters: 8x8 or 4x4 resolution, continuous or autonomous mode, ranging rate (10 Hz; max 15 Hz at 8x8), publish period and `frame_id: tof_frame` |
 | `config/battery_overrides.yaml` | Only what differs from the battery monitor's own defaults: where the service keeps the persisted charge, and a 5 Hz `battery_state` rate with the charger-detection windows scaled to it (the battery service itself keeps sampling at 20 Hz) |
@@ -161,7 +161,7 @@ Per-robot operating-system settings (not part of the repository) used on the ref
 
 `gemini2: false` in `hardware.yaml` removes the camera, mount and processing.
 `enable_camera:=false` keeps the fitted camera geometry but skips streaming.
-The real wrapper requests 640×360 color and 640×400 depth, with color at 15 FPS and depth at 5 FPS, all from `config/gemini2.yaml`;
+The real wrapper requests 640×360 color and 640×400 depth, with color at 10 FPS and depth at 5 FPS, all from `config/gemini2.yaml`;
 simulation uses the plugin YAML rate (5 Hz).
 `config/gemini2.yaml` also sets `depth_registration` (on: depth is aligned to color; off: depth keeps its own size), `enable_noise_removal_filter`, `enable_frame_sync`, `enable_ldp`, `enable_imu` and `laser_energy_level` (IR projector power, -1 = device default); all are required. `pointcloud:=true` needs `depth_registration: true` and the launch stops with an error otherwise.
 

@@ -6,6 +6,18 @@
     # Command and error handling
     enforce_command_limits: true  # Enforce URDF joint limits via JointSaturationLimiter
     handle_exceptions: true       # Graceful error handling
+
+    # /diagnostics timing limits [warn, error] in microseconds, for a 50 000 us loop. The defaults
+    # are far below what the I2C (IMU) and serial (motor) bus reads normally take on the Pi.
+    diagnostics:
+      threshold:
+        controllers:
+          execution_time:
+            standard_deviation: {warn: 500.0, error: 1000.0}
+        hardware_components:
+          execution_time:
+            mean_error: {warn: 5000.0, error: 10000.0}
+            standard_deviation: {warn: 3000.0, error: 5000.0}
     
     # Hardware component initialization
     defaults:

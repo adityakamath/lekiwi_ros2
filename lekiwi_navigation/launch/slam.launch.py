@@ -17,6 +17,7 @@ Launch arguments:
     use_sim_time true | false  (default: false)
 """
 
+import math
 import os
 
 import yaml
@@ -39,26 +40,80 @@ def _launch_arg_as_bool(context, name: str) -> bool:
     )
 
 
+def _read_start_pose(path):
+    """Return [x, y, theta] from a starting_pose.yaml, or None if there is no file."""
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path) as f:
+            pose = yaml.safe_load(f)
+        values = [float(pose[key]) for key in ('x', 'y', 'theta')]
+        if not all(math.isfinite(v) for v in values):
+            raise ValueError('values must be finite')
+    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError) as error:
+        raise RuntimeError(
+            f'[slam.launch.py] Invalid {path}: it needs numbers x, y and theta ({type(error).__name__}).'
+        ) from error
+    return values
+
+
+def check_mission(mission, map_name, maps_dir=None):
+    """
+    Check that the mission can start; lekiwi.launch.py also calls this before starting anything.
+
+    Return (mission, map_file, start_pose). map_file is the pose graph path without extension
+    for slam, the map yaml path for amcl and None for map. An empty mission means amcl when
+    map_name is set, map otherwise.
+    """
+    if mission not in ('', 'map', 'slam', 'amcl'):
+        raise RuntimeError(
+            f"[slam.launch.py] Unknown mission '{mission}'. "
+            "Valid values: map, slam, amcl."
+        )
+    # Preserve the current default behavior when mission is not explicitly set.
+    if not mission:
+        mission = 'amcl' if map_name else 'map'
+    if mission == 'map':
+        return mission, None, None
+    if not map_name:
+        raise RuntimeError(
+            f"[slam.launch.py] mission:={mission} requires map_name to be set."
+        )
+
+    if maps_dir is None:
+        # realpath resolves the --symlink-install symlink to the source tree, so this
+        # always points at the real maps/ directory rather than the install/build tree.
+        maps_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'maps')
+    map_dir = os.path.join(maps_dir, map_name)
+    files = sorted(os.listdir(map_dir)) if os.path.isdir(map_dir) else []
+    if mission == 'slam':
+        # The stem may not be 'map'.
+        found = [f for f in files if f.endswith('.posegraph')]
+        if not found:
+            raise RuntimeError(
+                f"[slam.launch.py] No .posegraph file found in maps/{map_name}/ "
+                f"for slam_toolbox localization. "
+                "Run mission:=map first to build and save the map."
+            )
+        map_file = os.path.join(map_dir, os.path.splitext(found[0])[0])
+    else:
+        found = [f for f in files if f.endswith('.yaml') and not f.startswith('starting_pose')]
+        if not found:
+            raise RuntimeError(
+                f"[slam.launch.py] No map .yaml file found in maps/{map_name}/ for AMCL. "
+                "Run mission:=map first to build and save the map."
+            )
+        map_file = os.path.join(map_dir, found[0])
+    return mission, map_file, _read_start_pose(os.path.join(map_dir, 'starting_pose.yaml'))
+
+
 def launch_setup(context, *args, **kwargs):
     """Build the slam_toolbox or map_server+AMCL nodes for the selected mission."""
     use_sim_time = _launch_arg_as_bool(context, 'use_sim_time')
     mission      = LaunchConfiguration('mission').perform(context)
     map_name     = LaunchConfiguration('map_name').perform(context)
 
-    if mission not in ('', 'map', 'slam', 'amcl'):
-        raise RuntimeError(
-            f"[slam.launch.py] Unknown mission '{mission}'. "
-            "Valid values: map, slam, amcl."
-        )
-
-    # Preserve the current default behavior when mission is not explicitly set.
-    if not mission:
-        mission = 'amcl' if map_name else 'map'
-
-    if mission in ('slam', 'amcl') and not map_name:
-        raise RuntimeError(
-            f"[slam.launch.py] mission:={mission} requires map_name to be set."
-        )
+    mission, map_file, start_pose = check_mission(mission, map_name)
 
     # Translate the user-facing mission to the internal backend/mode.
     if mission == 'map':
@@ -89,30 +144,10 @@ def launch_setup(context, *args, **kwargs):
                              'base_frame': f'{prefix}base_footprint'})
 
         if slam_mode == 'localize':
-            # realpath resolves the --symlink-install symlink to the source tree, so this
-            # always points at the real maps/ directory rather than the install/build tree.
-            _pkg_src = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-            map_dir = os.path.join(_pkg_src, 'maps', map_name)
+            extra_params['map_file_name'] = map_file
 
-            # Find the posegraph file - the stem may not be 'map'.
-            posegraph_files = [
-                f for f in os.listdir(map_dir) if f.endswith('.posegraph')
-            ] if os.path.isdir(map_dir) else []
-            if not posegraph_files:
-                raise RuntimeError(
-                    f"[slam.launch.py] No .posegraph file found in maps/{map_name}/ "
-                    f"for slam_toolbox localization. "
-                    "Run mission:=map first to build and save the map."
-                )
-            map_stem = os.path.splitext(posegraph_files[0])[0]
-            map_file_path = os.path.join(map_dir, map_stem)
-            extra_params['map_file_name'] = map_file_path
-
-            pose_file = os.path.join(_pkg_src, 'maps', map_name, 'starting_pose.yaml')
-            if os.path.exists(pose_file):
-                with open(pose_file) as f:
-                    pose = yaml.safe_load(f)
-                extra_params['map_start_pose'] = [pose['x'], pose['y'], pose['theta']]
+            if start_pose:
+                extra_params['map_start_pose'] = start_pose
 
         actions = [
             LifecycleNode(
@@ -158,35 +193,15 @@ def launch_setup(context, *args, **kwargs):
 
     else:  # amcl
         # ── map_server + AMCL ──────────────────────────────────────────────
-        # realpath resolves the --symlink-install symlink to the source tree, so this
-        # always points at the real maps/ directory rather than the install/build tree.
-        _pkg_src = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-        map_dir = os.path.join(_pkg_src, 'maps', map_name)
-
-        # Find the map yaml file - the stem may not be 'map'.
-        map_yaml_files = [
-            f for f in os.listdir(map_dir)
-            if f.endswith('.yaml') and not f.startswith('starting_pose')
-        ] if os.path.isdir(map_dir) else []
-        if not map_yaml_files:
-            raise RuntimeError(
-                f"[slam.launch.py] No map .yaml file found in maps/{map_name}/ for AMCL. "
-                "Run mission:=map first to build and save the map."
-            )
-        map_yaml = os.path.join(map_dir, map_yaml_files[0])
-
         amcl_extra_params = {'use_sim_time': use_sim_time}
         amcl_extra_params.update({'base_frame_id': f'{prefix}base_footprint',
                                   'odom_frame_id': f'{prefix}odom', 'global_frame_id': f'{prefix}map'})
-        pose_file = os.path.join(_pkg_src, 'maps', map_name, 'starting_pose.yaml')
-        if os.path.exists(pose_file):
-            with open(pose_file) as f:
-                pose = yaml.safe_load(f)
+        if start_pose:
             amcl_extra_params.update({
                 'set_initial_pose': True,
-                'initial_pose.x': float(pose['x']),
-                'initial_pose.y': float(pose['y']),
-                'initial_pose.yaw': float(pose['theta']),
+                'initial_pose.x': start_pose[0],
+                'initial_pose.y': start_pose[1],
+                'initial_pose.yaw': start_pose[2],
             })
         else:
             import logging
@@ -204,7 +219,7 @@ def launch_setup(context, *args, **kwargs):
                 output='screen',
                 parameters=[{
                     'use_sim_time': use_sim_time,
-                    'yaml_filename': map_yaml,
+                    'yaml_filename': map_file,
                 }],
             ),
             Node(
