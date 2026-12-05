@@ -161,10 +161,10 @@ source install/setup.bash
 
 ## Running
 
-Try it in simulation first (no hardware, no camera driver):
+Raise the robot so its wheels are off the ground for the first run:
 
 ```bash
-ros2 launch lekiwi_bringup lekiwi.launch.py sim:=true      # add mujoco_gui:=true for the viewer, mujoco_scene:=home for a furnished apartment
+ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false
 ```
 
 Then check it is up and drive it, from a second terminal (`source install/setup.bash` first). The command publishes the same message the joystick sends, and has to repeat because the controller stops after 0.5 s without a command:
@@ -241,7 +241,7 @@ Teleoperation uses a **Steam Deck** as a generic joystick (not through Steam Inp
 
 ## Simulation
 
-`sim:=true` runs the same launch files against MuJoCo instead of the hardware, headless by default. [`lekiwi_mujoco`](lekiwi_mujoco/README.md) generates the model from the URDF; it covers the wheels, IMU, LiDAR, ToF imager, emergency stop and the Gemini 2. The battery monitor and audio are not simulated.
+The ROS simulation (`sim:=true`) is not supported on this branch. The standalone MuJoCo tools in [`lekiwi_mujoco`](lekiwi_mujoco/README.md) work without ROS.
 
 ## Development
 
