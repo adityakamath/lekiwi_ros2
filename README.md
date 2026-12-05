@@ -113,7 +113,7 @@ The hardware drivers and simulation plugins are submodules under `modules/`.
 | [`ina260_battery_monitor`](https://github.com/adityakamath/ina260_battery_monitor) | INA260 battery monitor, with threshold events |
 | [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) | VL53L5CX ToF imager driver (a lifecycle node; its `vl53l5cx_python` library is a nested submodule, to be installed with pip; needs I2C, see its README) |
 | [`mujoco_ros2_plugins`](https://github.com/adityakamath/mujoco_ros2_plugins) | `mujoco_ros2_control` plugins: the simulated `/emergency_stop` service (`sim:=true` only) |
-| [`OrbbecSDK_ROS2`](https://github.com/orbbec/OrbbecSDK_ROS2) | Orbbec's ROS 2 driver for the Gemini 2 (upstream, needed only for the real camera; patched, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only)) |
+| [`OrbbecSDK_ROS2`](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/kilted) | Orbbec's ROS 2 driver for the Gemini 2 (fork with a Kilted build fix and `tf_prefix`, needed only for the real camera; see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only)) |
 
 ## Hardware
 
@@ -158,7 +158,7 @@ source install/setup.bash
 - `rosdep` needs `sudo rosdep init && rosdep update` once. With `-r` it continues past two messages: `ament_python` has no rosdep rule, and `orbbec_camera` is unresolved until you build the driver (below).
 - `--symlink-install` links the installed URDF, meshes and configs to the source tree, so edits take effect without a rebuild. Without it they are copies that go stale after an edit. Always build with it: a build without it leaves real directories under `build/` where a later `--symlink-install` build needs symlinks, and `orbbec_camera_msgs` then fails with `failed to create symbolic link ... Is a directory`. Delete the directory it names (`build/<pkg>/ament_cmake_python/<pkg>/<pkg>`) and build again.
 - **ToF imager (real robot):** enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses, e.g. `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python` (details in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use)). Without it the ToF node exits at start with `No module named 'vl53l5cx'`; set `sparkfun_sensor: false` in `hardware.yaml` to skip it. Not needed for `sim:=true`.
-- **Real camera:** build the Orbbec Gemini 2 driver, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` and apply the two patches given there, or a workspace-wide `colcon build` fails on it.
+- **Real camera:** build the Orbbec Gemini 2 driver, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` as given there, or a workspace-wide `colcon build` fails on it.
 - **Simulation (`sim:=true`):** `sudo apt install ros-kilted-mujoco-ros2-control ros-kilted-mujoco-ros2-control-plugins` and `pip install -r lekiwi_mujoco/requirements.txt`; see [`lekiwi_mujoco`](lekiwi_mujoco/README.md#requirements).
 
 ## Running
