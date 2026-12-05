@@ -10,7 +10,6 @@ The top-level launch files for LeKiwi. One command starts the whole system (cont
 | `launch/laser.launch.py` | The LD06 LiDAR driver, with an optional custom scan filter |
 | `launch/tof.launch.py` | The VL53L5CX ToF imager (`tof_imager_ros`), configured and activated on start (`lekiwi.launch.py` starts it 20 s after launch) |
 | `launch/gemini2.launch.py` | The Orbbec Gemini 2 driver for the base (calls the driver's `reboot_device` if no depth frame arrives within 10 s of start) |
-| `patches/orbbec-kilted-*.patch` | Two patches for building the Orbbec driver on Kilted: QoS API and `-Werror` ([build steps](#gemini-2-driver-real-robot-only)) |
 | `config/hardware.yaml` | Fitted assemblies and sensor switches |
 | `config/laser.yaml` | LiDAR serial port and settings |
 | `config/gemini2.yaml`, `src/pcl_compressor_node.cpp` | Real camera stream settings (resolution, frame rates, depth registration, filters, laser power, optional IMU) and Cloudini compression for the camera cloud |
@@ -65,7 +64,7 @@ The main arguments are in the [repository README](../README.md#launch-arguments)
 | File | What it sets |
 |------|--------------|
 | `config/hardware.yaml` | Independent hardware switches; defaults enable every group |
-| `config/gemini2.yaml` | The real camera stream: color (15 FPS) and depth (5 FPS) profiles, depth registration, filters, laser power and the optional IMU, plus the Cloudini topics, XYZ resolution (1 cm) and point filtering |
+| `config/gemini2.yaml` | The real camera stream: color (10 FPS) and depth (5 FPS) profiles, depth registration, filters, laser power and the optional IMU, plus the Cloudini topics, XYZ resolution (1 cm) and point filtering |
 | `config/laser.yaml` | LD06 serial port (`/dev/ttyLIDAR`), baud rate, range and the angle crop. `product_name` is `LDLiDAR_LD19` (the LD06 and LD19 are the same device) |
 | `config/tof.yaml` | `tof_imager_ros` parameters: 8x8 or 4x4 resolution, continuous or autonomous mode, ranging rate (10 Hz; max 15 Hz at 8x8), publish period and `frame_id: tof_frame` |
 | `config/battery_overrides.yaml` | Only what differs from the battery monitor's own defaults: where the service keeps the persisted charge, and a 5 Hz `battery_state` rate with the charger-detection windows scaled to it (the battery service itself keeps sampling at 20 Hz) |
@@ -100,21 +99,19 @@ In simulation, control, the selected navigation path and optional diagnostics ru
 
 ## Gemini 2 driver (real robot only)
 
-Build [OrbbecSDK_ROS2](https://github.com/orbbec/OrbbecSDK_ROS2) from source (Kilted has no apt package). It is the submodule `modules/OrbbecSDK_ROS2`, pinned to a tested commit. Two patches from this repository are applied to it: `orbbec-kilted-qos.patch` moves an example node to the current `rclcpp::QoS` API, and `orbbec-kilted-werror.patch` stops Kilted's `message_filters` deprecation warnings from failing the build (the package compiles with `-Werror`). Once both are applied, a plain `colcon build` of the workspace builds it. The submodule is configured with `ignore = dirty`, so the applied patches do not show up as changes.
+Build [OrbbecSDK_ROS2](https://github.com/orbbec/OrbbecSDK_ROS2) from source. It is the submodule `modules/OrbbecSDK_ROS2`, pinned to the `lyrical` branch of [a fork](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/lyrical) that adds the `tf_prefix` parameter this stack uses. Once it is initialized, a plain `colcon build` of the workspace builds it.
 
 ```bash
 sudo apt-get update
 sudo apt-get install libgflags-dev nlohmann-json3-dev libgoogle-glog-dev libdw-dev libssl-dev \
-  ros-kilted-backward-ros ros-kilted-image-transport ros-kilted-image-transport-plugins \
-  ros-kilted-image-publisher ros-kilted-camera-info-manager ros-kilted-diagnostic-updater \
-  ros-kilted-statistics-msgs ros-kilted-xacro
+  ros-lyrical-backward-ros ros-lyrical-image-transport ros-lyrical-image-transport-plugins \
+  ros-lyrical-image-publisher ros-lyrical-camera-info-manager ros-lyrical-diagnostic-updater \
+  ros-lyrical-statistics-msgs ros-lyrical-xacro
 
 cd ~/ros2_ws/src/lekiwi_ros2
 git submodule update --init modules/OrbbecSDK_ROS2
-git -C modules/OrbbecSDK_ROS2 apply ../../lekiwi_bringup/patches/orbbec-kilted-qos.patch \
-  ../../lekiwi_bringup/patches/orbbec-kilted-werror.patch
 cd ~/ros2_ws
-rosdep install --from-paths src/lekiwi_ros2/modules/OrbbecSDK_ROS2 --ignore-src -r -y --rosdistro kilted
+rosdep install --from-paths src/lekiwi_ros2/modules/OrbbecSDK_ROS2 --ignore-src -r -y --rosdistro lyrical
 CMAKE_BUILD_PARALLEL_LEVEL=2 colcon build \
   --packages-select orbbec_camera_msgs orbbec_description orbbec_camera \
   --executor sequential --symlink-install \
@@ -149,7 +146,7 @@ The ToF imager starts 20 s after launch, once the controllers are active. It rea
 
 ## Raspberry Pi 5 system settings
 
-Per-robot operating-system settings (not part of the repository) used on the reference robot, a Raspberry Pi 5 with Ubuntu 24.04 and Kilted:
+Per-robot operating-system settings (not part of the repository) used on the reference robot, a Raspberry Pi 5 with Ubuntu 26.04 and Lyrical:
 
 | Setting | Where | Purpose |
 |---------|-------|---------|
@@ -164,7 +161,7 @@ Per-robot operating-system settings (not part of the repository) used on the ref
 
 `gemini2: false` in `hardware.yaml` removes the camera, mount and processing.
 `enable_camera:=false` keeps the fitted camera geometry but skips streaming.
-The real wrapper requests 640×360 color and 640×400 depth, with color at 15 FPS and depth at 5 FPS, all from `config/gemini2.yaml`;
+The real wrapper requests 640×360 color and 640×400 depth, with color at 10 FPS and depth at 5 FPS, all from `config/gemini2.yaml`;
 simulation uses the plugin YAML rate (5 Hz).
 `config/gemini2.yaml` also sets `depth_registration` (on: depth is aligned to color; off: depth keeps its own size), `enable_noise_removal_filter`, `enable_frame_sync`, `enable_ldp`, `enable_imu` and `laser_energy_level` (IR projector power, -1 = device default); all are required. `pointcloud:=true` needs `depth_registration: true` and the launch stops with an error otherwise.
 
@@ -197,7 +194,7 @@ ps -eo pid,pcpu,comm,args --sort=-pcpu | head -30
 ros2 node list
 ```
 
-Look for `orbbec_camera`, `slam_toolbox`, `nav2_container` (all the Nav2 nodes with the default `use_composition:=true`, or the separate Nav2 processes with `false`), `battery_nodes` and `laser_scan_filter_chain`. To compare configurations, launch the same navigation stack, camera driver, laser filter, audio and battery components at the same camera rate.
+Look for `orbbec_camera`, `slam_toolbox`, `nav2_container` (all the Nav2 nodes with `use_composition:=true`, or the separate Nav2 processes with the default `false`), `battery_nodes` and `laser_scan_filter_chain`. To compare configurations, launch the same navigation stack, camera driver, laser filter, audio and battery components at the same camera rate.
 
 ## Tests
 

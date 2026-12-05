@@ -303,23 +303,29 @@ def launch_setup(context):
         ],
     )
 
+    # Controllers read their parameters only from the files their spawner passes.
+    param_files = [f'{pkg_ctrl}/config/control.yaml', odom_tf_params]
+    if hw_type == 'mujoco' and enable_camera:
+        param_files.append(f'{pkg_ctrl}/config/gemini2_imu_broadcaster.yaml')
+    param_args = [arg for path in param_files for arg in ('--param-file', path)]
+
     # Spawners start from event handlers, outside the namespace scope, so they carry it explicitly.
     extra_spawner_nodes = [
         Node(package='controller_manager', executable='spawner',
              arguments=['base_controller', '-c', 'controller_manager',
-                        '--controller-manager-timeout', '30'], output='both', namespace=ros_namespace),
+                        '--controller-manager-timeout', '30', *param_args], output='both', namespace=ros_namespace),
     ]
     if hardware['imu']:
         extra_spawner_nodes.append(
             Node(package='controller_manager', executable='spawner',
                  arguments=['imu_sensor_broadcaster', '-c', 'controller_manager',
-                            '--controller-manager-timeout', '30'], output='both', namespace=ros_namespace),
+                            '--controller-manager-timeout', '30', *param_args], output='both', namespace=ros_namespace),
         )
     if hw_type == 'mujoco' and enable_camera:
         extra_spawner_nodes.append(
             Node(package='controller_manager', executable='spawner',
                  arguments=['gemini2_imu_broadcaster', '-c', 'controller_manager',
-                            '--controller-manager-timeout', '30',
+                            '--controller-manager-timeout', '30', *param_args,
                             '--controller-ros-args', '--ros-args -r ~/imu:=gemini2/gyro_accel/sample'],
                  output='both', namespace=ros_namespace),
         )
@@ -341,7 +347,7 @@ def launch_setup(context):
         package='controller_manager',
         executable='spawner',
         arguments=['joint_state_broadcaster', '-c', 'controller_manager',
-                   '--controller-manager-timeout', '30'],
+                   '--controller-manager-timeout', '30', *param_args],
         output='both',
         namespace=ros_namespace,
     )

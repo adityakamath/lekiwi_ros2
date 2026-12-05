@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Editable planar target with explicit SetBool submission to Nav2."""
 
+import signal
 import math
 
 from action_msgs.msg import GoalStatus
 from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
+from rclpy.signals import SignalHandlerOptions
 from rclpy._rclpy_pybind11.service_introspection import ServiceIntrospectionState
 
 from geometry_msgs.msg import PoseStamped, TransformStamped, TwistStamped
 import rclpy
 from rclpy.duration import Duration
 from rclpy.event_handler import SubscriptionEventCallbacks
-from rclpy.executors import ExternalShutdownException
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_services_default
 from rclpy.time import Time
@@ -351,12 +353,20 @@ class Nav2TargetNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    stop = []
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, lambda *_: stop.append(True))
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
     node = Nav2TargetNode()
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
     try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
+        while not stop and rclpy.ok():
+            executor.spin_once(timeout_sec=0.5)
     finally:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            signal.signal(signum, signal.SIG_IGN)  # ros2 launch repeats Ctrl+C; finish cleanup
+        executor.shutdown()
         node.destroy_node()
         rclpy.try_shutdown()

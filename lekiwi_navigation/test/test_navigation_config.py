@@ -6,6 +6,7 @@ Config tests: validate YAML structure and required keys without starting any nod
 Launch tests: validate argument declarations using `ros2 launch --show-arguments`.
 """
 
+import importlib.util
 import os
 import subprocess
 
@@ -130,6 +131,10 @@ class TestEkfYaml:
     @pytest.fixture(params=['ekf.yaml', 'ekf_imu.yaml', 'ekf_odom.yaml'])
     def cfg(self, request):
         return _load(os.path.join(_CFG_RL, request.param))
+
+    def test_ekf_counts_its_output_for_diagnostics(self, cfg):
+        # robot_localization creates the frequency check either way but only counts when this is true.
+        assert cfg['/**/ekf_node']['ros__parameters']['print_diagnostics'] is True
 
     def test_ekf_node_section_present(self, cfg):
         assert '/**/ekf_node' in cfg
@@ -325,3 +330,68 @@ class TestEkfLaunchArgs:
         output = _show_arguments('lekiwi_navigation', 'ekf.launch.py')
         for arg in ('fusion_mode', 'use_sim_time'):
             assert arg in output, f"Expected argument '{arg}' not in ekf.launch.py"
+
+
+def test_nav2_servers_read_the_ekf_odometry():
+    """Every server that takes odom_topic must name the EKF output; /odom has no publisher."""
+    params = _load(os.path.join(_CFG_NAV2, 'nav2.yaml'))
+    for name in ('bt_navigator', 'controller_server', 'velocity_smoother'):
+        assert params[f'/**/{name}']['ros__parameters']['odom_topic'] == 'odometry/filtered', name
+
+
+def _launch_module(name):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(_PKG_SRC, 'launch', f'{name}.launch.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _map_dir(tmp_path, *files):
+    (tmp_path / 'room').mkdir()
+    for name in files:
+        (tmp_path / 'room' / name).touch()
+    return tmp_path / 'room'
+
+
+def test_ekf_config():
+    ekf = _launch_module('ekf')
+    assert ekf.ekf_config('base') == 'ekf.yaml'
+    with pytest.raises(RuntimeError, match='Unknown fusion_mode'):
+        ekf.ekf_config('bogus')
+
+
+def test_mission_defaults(tmp_path):
+    slam = _launch_module('slam')
+    room = _map_dir(tmp_path, 'map.yaml')
+    assert slam.check_mission('', '', str(tmp_path)) == ('map', None, None)
+    assert slam.check_mission('', 'room', str(tmp_path)) == ('amcl', str(room / 'map.yaml'), None)
+
+
+def test_slam_returns_posegraph_stem_and_pose(tmp_path):
+    room = _map_dir(tmp_path, 'other.posegraph')
+    (room / 'starting_pose.yaml').write_text('x: 1\ny: 2.5\ntheta: 0\n')
+    result = _launch_module('slam').check_mission('slam', 'room', str(tmp_path))
+    assert result == ('slam', str(room / 'other'), [1.0, 2.5, 0.0])
+
+
+@pytest.mark.parametrize('mission, map_name, message', [
+    ('bogus', '', 'Unknown mission'),
+    ('slam', '', 'requires map_name'),
+    ('amcl', '', 'requires map_name'),
+    ('slam', 'missing', 'No .posegraph file'),
+    ('amcl', 'missing', 'No map .yaml file'),
+])
+def test_mission_that_cannot_start(tmp_path, mission, map_name, message):
+    with pytest.raises(RuntimeError, match=message):
+        _launch_module('slam').check_mission(mission, map_name, str(tmp_path))
+
+
+@pytest.mark.parametrize('text', [
+    'x: [1.0\n', 'x: 1.0\ny: 2.0\n', '', 'x: a\ny: 2\ntheta: 0\n', 'x: .nan\ny: 2\ntheta: 0\n',
+], ids=['syntax', 'missing_key', 'empty', 'not_a_number', 'nan'])
+@pytest.mark.parametrize('mission', ['slam', 'amcl'])
+def test_corrupt_starting_pose(tmp_path, mission, text):
+    room = _map_dir(tmp_path, 'map.yaml', 'map.posegraph')
+    (room / 'starting_pose.yaml').write_text(text)
+    with pytest.raises(RuntimeError, match='Invalid .*starting_pose.yaml'):
+        _launch_module('slam').check_mission(mission, 'room', str(tmp_path))

@@ -17,6 +17,7 @@
 	path = modules/OrbbecSDK_ROS2
 	url = https://github.com/adityakamath/OrbbecSDK_ROS2.git
 	ignore = dirty
+	branch = lyrical
 [submodule "modules/tof_imager_ros"]
 	path = modules/tof_imager_ros
 	url = https://github.com/adityakamath/tof_imager_ros

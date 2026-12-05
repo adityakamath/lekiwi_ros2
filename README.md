@@ -1,10 +1,13 @@
 # LeKiwi ROS 2
 
-[![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy_%7C_Kilted-blue?logo=ros)](https://docs.ros.org)
+[![ROS 2](https://img.shields.io/badge/ROS_2-Lyrical-blue?logo=ros)](https://docs.ros.org)
 [![CI](https://github.com/adityakamath/lekiwi_ros2/actions/workflows/ci.yml/badge.svg)](https://github.com/adityakamath/lekiwi_ros2/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 ROS 2 software stack for the LeKiwi 3-wheel omnidirectional mobile robot. It provides holonomic drive with odometry, joystick teleoperation, SLAM and Nav2 navigation, motor diagnostics, battery monitoring, spoken status announcements and a MuJoCo simulation.
+
+> [!NOTE]
+> **The `main` branch supports ROS 2 Lyrical only.** For other distributions, use the [`kilted`](https://github.com/adityakamath/lekiwi_ros2/tree/kilted) or [`jazzy`](https://github.com/adityakamath/lekiwi_ros2/tree/jazzy) branch: `git clone -b kilted https://github.com/adityakamath/lekiwi_ros2.git` (or `-b jazzy`), then follow that branch's README.
 
 <img width="1008" height="629" alt="Screenshot 2026-11-24 at 02 19 50" src="https://github.com/user-attachments/assets/4ddb07ce-d0cd-4c84-a147-4717f0dbadfc" />
 
@@ -113,7 +116,7 @@ The hardware drivers and simulation plugins are submodules under `modules/`.
 | [`ina260_battery_monitor`](https://github.com/adityakamath/ina260_battery_monitor) | INA260 battery monitor, with threshold events |
 | [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) | VL53L5CX ToF imager driver (a lifecycle node; its `vl53l5cx_python` library is a nested submodule, to be installed with pip; needs I2C, see its README) |
 | [`mujoco_ros2_plugins`](https://github.com/adityakamath/mujoco_ros2_plugins) | `mujoco_ros2_control` plugins: the simulated `/emergency_stop` service (`sim:=true` only) |
-| [`OrbbecSDK_ROS2`](https://github.com/orbbec/OrbbecSDK_ROS2) | Orbbec's ROS 2 driver for the Gemini 2 (upstream, needed only for the real camera; patched, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only)) |
+| [`OrbbecSDK_ROS2`](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/lyrical) | Orbbec's ROS 2 driver for the Gemini 2 (needed only for the real camera; the `lyrical` branch of a fork of [the upstream driver](https://github.com/orbbec/OrbbecSDK_ROS2), see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only)) |
 
 ## Hardware
 
@@ -138,7 +141,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 ## Installation
 
-Requires ROS 2 Kilted or Jazzy (`ros2_control`, Nav2, slam_toolbox, robot_localization, laser_filters, `joy` and `joy_teleop` are installed by `rosdep` below). The simulation with `sim:=true` and the camera driver steps are for Kilted.
+Requires ROS 2 Lyrical (`ros2_control`, Nav2, slam_toolbox, robot_localization, laser_filters, `joy` and `joy_teleop` are installed by `rosdep` below).
 
 ```bash
 source /opt/ros/$ROS_DISTRO/setup.bash
@@ -158,8 +161,9 @@ source install/setup.bash
 - `rosdep` needs `sudo rosdep init && rosdep update` once. With `-r` it continues past two messages: `ament_python` has no rosdep rule, and `orbbec_camera` is unresolved until you build the driver (below).
 - `--symlink-install` links the installed URDF, meshes and configs to the source tree, so edits take effect without a rebuild. Without it they are copies that go stale after an edit. Always build with it: a build without it leaves real directories under `build/` where a later `--symlink-install` build needs symlinks, and `orbbec_camera_msgs` then fails with `failed to create symbolic link ... Is a directory`. Delete the directory it names (`build/<pkg>/ament_cmake_python/<pkg>/<pkg>`) and build again.
 - **ToF imager (real robot):** enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses, e.g. `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python` (details in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use)). Without it the ToF node exits at start with `No module named 'vl53l5cx'`; set `sparkfun_sensor: false` in `hardware.yaml` to skip it. Not needed for `sim:=true`.
-- **Real camera:** build the Orbbec Gemini 2 driver, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` and apply the two patches given there, or a workspace-wide `colcon build` fails on it.
-- **Simulation (`sim:=true`):** `sudo apt install ros-kilted-mujoco-ros2-control ros-kilted-mujoco-ros2-control-plugins` and `pip install -r lekiwi_mujoco/requirements.txt`; see [`lekiwi_mujoco`](lekiwi_mujoco/README.md#requirements).
+- **Real camera:** build the Orbbec Gemini 2 driver, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` first, as described there.
+- **SLAM:** the lifecycle manager does not monitor `slam_toolbox` for crashes or hangs until the `ros-lyrical-slam-toolbox` package includes [slam_toolbox#921](https://github.com/SteveMacenski/slam_toolbox/pull/921).
+- **Simulation (`sim:=true`):** `sudo apt install ros-lyrical-mujoco-ros2-control ros-lyrical-mujoco-ros2-control-plugins` and `pip install -r lekiwi_mujoco/requirements.txt`; see [`lekiwi_mujoco`](lekiwi_mujoco/README.md#requirements).
 
 ## Running
 
@@ -198,7 +202,7 @@ The most common arguments for `lekiwi.launch.py` (`--show-arguments` lists them 
 | `mission` | `""` | Navigation mode: `map` (SLAM mapping), `slam` or `amcl` (localization, needs `map_name`). Empty maps from scratch, or uses AMCL if `map_name` is set |
 | `map_name` | `""` | Map to load, e.g. `livingroom1` |
 | `wp_loops` | `0` | Waypoint patrol passes per start: `0` loops forever, `N>0` runs `N` passes |
-| `use_composition` | `true` | Load the Nav2 nodes into one container (`nav2_container`) instead of one process each (`false` runs them separately); same node names, parameters and remappings |
+| `use_composition` | `false` | Load the Nav2 nodes into one container (`nav2_container`) instead of one process each (`false` runs them separately); same node names, parameters and remappings. Off by default on Lyrical: with Nav2 1.5.3 the container hangs on shutdown |
 | `fusion_mode` | `base` | Wheel odometry plus IMU; runtime debugging alternatives: `imu`, `odom` |
 | `sim` | `false` | Run in MuJoCo instead of on hardware |
 | `mujoco_scene` | `flat` | `sim` only: `flat`, `arena`, `home` (furnished apartment with pushable props), `maze`, `none` or a scene file |
@@ -209,7 +213,7 @@ The most common arguments for `lekiwi.launch.py` (`--show-arguments` lists them 
 
 Which sensors are fitted comes from `hardware.yaml`. With the default profile, bringup launches full navigation and the collision-monitor velocity path; real sensor drivers and battery monitoring are skipped in simulation. Without a LiDAR (`lidar: false`) only the EKF runs and commands go straight to the base. Without an IMU (`imu: false`) use `fusion_mode:=odom`.
 
-Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). Real camera rates are configured in `lekiwi_bringup/config/gemini2.yaml` (color 15 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`lekiwi_bringup`](lekiwi_bringup/README.md#camera).
+Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). Real camera rates are configured in `lekiwi_bringup/config/gemini2.yaml` (color 10 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`lekiwi_bringup`](lekiwi_bringup/README.md#camera).
 
 ### Running with a namespace
 

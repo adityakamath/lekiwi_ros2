@@ -19,7 +19,7 @@ Navigation for LeKiwi: sensor fusion, mapping, localization, path planning and p
 
 ## Requirements
 
-ROS 2 Kilted with `navigation2`, `nav2_bringup`, `slam_toolbox` and `robot_localization`, and Pillow (`python3-pil`) for the map saver. Full navigation expects `/scan`, `/base_controller/odom` and the BNO055 IMU, and sends velocity commands through `lekiwi_control`'s twist switch and collision monitor path.
+ROS 2 Lyrical with `navigation2`, `nav2_bringup`, `slam_toolbox` and `robot_localization`, and Pillow (`python3-pil`) for the map saver. Full navigation expects `/scan`, `/base_controller/odom` and the BNO055 IMU, and sends velocity commands through `lekiwi_control`'s twist switch and collision monitor path.
 
 ## Running
 
@@ -41,7 +41,7 @@ ros2 launch lekiwi_navigation navigation.launch.py mission:=slam map_name:=livin
 | `mission` | `""` | `map`: map from scratch; `slam`: localize with slam_toolbox on a saved map; `amcl`: localize with AMCL on a saved map. Empty maps from scratch, or uses AMCL if `map_name` is set |
 | `map_name` | `""` | Folder under `maps/`; also loads that map's zone masks |
 | `wp_loops` | `0` | Waypoint patrol passes per start: `0` loops forever, `N>0` runs `N` passes |
-| `use_composition` | `true` | Load the Nav2 nodes into one container (`nav2_container`) instead of one process each (`false` runs them separately); same node names, parameters and remappings |
+| `use_composition` | `false` | Load the Nav2 nodes into one container (`nav2_container`) instead of one process each (`false` runs them separately); same node names, parameters and remappings. Off by default on Lyrical: with Nav2 1.5.3 the container hangs on shutdown |
 | `diagnostics` | `false` | Publish the patrol status on `/diagnostics` |
 | `use_sim_time` | `false` | Use `/clock` instead of system time |
 
@@ -62,9 +62,13 @@ ros2 launch lekiwi_navigation navigation.launch.py mission:=slam map_name:=livin
 
 **Update rates.** The EKF runs at 30 Hz with `predict_to_current_time: true`. The Nav2 controller (MPPI) runs at 10 Hz (`model_dt` 0.1; 20 Hz with 0.05 stalled it at about 0.01 m/s), the behavior server and waypoint follower at 20 Hz, the local costmap at 10 Hz, and `nav2_target_node` publishes at 15 Hz.
 
+**Driving style.** MPPI uses the omni motion model and prefers to face the path and drive forward, so the depth camera looks where the robot goes, but it can still strafe, reverse or rotate when the situation needs it (`vy_std`, `PathAngleCritic` and `PreferForwardCritic` in `nav2.yaml`).
+
+**EKF diagnostics.** The EKF reports its output rate on `/diagnostics` (`print_diagnostics` in `config/robot_localization/`).
+
 **Composition.** With `use_composition:=true` the container loads `params_file`, so the nodes have the same parameters as when run separately; `waypoint_recorder_node` and `nav2_target_node` always run as their own processes.
 
-**Inflation.** The local and global inflation radii are 0.20 m and 0.25 m, and the robot radius is 0.17 m. `inflation_radius` is measured from the obstacle to the robot centre. At start-up Nav2 Kilted's SmacPlanner2D may log an optimization warning about non-circular footprints; this is expected.
+**Inflation.** The local and global inflation radii are 0.20 m and 0.25 m, and the robot radius is 0.17 m. `inflation_radius` is measured from the obstacle to the robot centre. At start-up Nav2's SmacPlanner2D may log an optimization warning about non-circular footprints; this is expected.
 
 ### Maps and zones
 

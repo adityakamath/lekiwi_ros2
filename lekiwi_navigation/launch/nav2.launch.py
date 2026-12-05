@@ -396,7 +396,7 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             'use_composition',
-            default_value='true',
+            default_value='false',
             description=(
                 'Load the Nav2 nodes as components of one container (fewer processes) '
                 'instead of one process each. Names, parameters and '

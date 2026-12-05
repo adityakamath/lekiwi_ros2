@@ -41,7 +41,8 @@ def test_sim_camera_pipeline(enabled, cloud, monkeypatch, tmp_path):
                     and f'{imu_name}_imu_broadcaster' in n.get('arguments', [])]
     assert bool(imu_spawners) == (enabled == 'true')
     if imu_spawners:
-        assert '--param-file' not in imu_spawners[0]['arguments']  # The controller manager's own parameters carry it.
+        args = imu_spawners[0]['arguments']
+        assert any(a.endswith(f'{imu_name}_imu_broadcaster.yaml') for a in args)  # Controllers get parameters from the spawner.
     remaps = [v for n in nodes for _, v in n.get('remappings', [])]
     control = next(n for n in nodes if n['package'] == 'mujoco_ros2_control')
     parameters = [str(p) for p in control['parameters']]

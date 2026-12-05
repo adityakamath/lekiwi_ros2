@@ -129,6 +129,20 @@ class TestGoalStatusWatcher:
         ]
         assert watcher.resolve(msg) == []
 
+    @pytest.mark.parametrize('other_stamp, expected', [(20, []), (5, ['Goal failed'])],
+                             ids=['preempted_by_newer', 'newer_goal_rejected'])
+    def test_aborted_goal_is_silent_only_when_a_newer_goal_is_active(self, other_stamp, expected):
+        # Nav2 aborts (not cancels) the goal it preempts.
+        watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
+        msg = GoalStatusArray()
+        msg.status_list = [
+            _status_array(GoalStatus.STATUS_ABORTED, 1).status_list[0],
+            _status_array(GoalStatus.STATUS_EXECUTING, 2).status_list[0],
+        ]
+        msg.status_list[0].goal_info.stamp.sec = 10
+        msg.status_list[1].goal_info.stamp.sec = other_stamp
+        assert watcher.resolve(msg) == expected
+
     def test_superseded_cancel_is_not_reannounced_once_successor_finishes(self):
         watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
         msg = GoalStatusArray()

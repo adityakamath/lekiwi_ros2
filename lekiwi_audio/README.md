@@ -15,7 +15,7 @@ Spoken status announcements for LeKiwi. A node watches the robot's services and 
 
 ## Requirements
 
-- ROS 2 Kilted with `rclpy`, `std_srvs`, `action_msgs` and `service_msgs`, and `aplay` (`sudo apt install alsa-utils`).
+- ROS 2 Lyrical with `rclpy`, `std_srvs`, `action_msgs` and `service_msgs`, and `aplay` (`sudo apt install alsa-utils`).
 - `pip install -r requirements.txt` (PyYAML) into the interpreter that ROS uses.
 - A speaker. On LeKiwi this is the reSpeaker Flex; install the udev rule as described in the [repository README](../lekiwi_bringup/README.md#stable-device-names-udev).
 - Only to re-render the clips after editing `phrases.yaml`: `pip install -r requirements-build.txt` (`kokoro-onnx`, `onnxruntime`, `soundfile`, `numpy`). The Kokoro model files (about 116 MB) are downloaded on the first render and are not committed.
@@ -53,6 +53,8 @@ ros2 run lekiwi_audio indicator_node --ros-args -p speaker_device:=plughw:CARD=<
 | `/save_map` | "Saving map" (or "Error") |
 | `/battery_low`, `/battery_critical`, `/battery_full` | "Battery low", "Battery critical", "Battery full" |
 | Nav2 goal | "Goal reached", "Goal failed" or "Goal canceled" |
+
+A goal that ends only because a newer one replaced it is not announced.
 
 To change what is said, edit the text in `phrases.yaml` and rebuild the package (`colcon build --packages-select lekiwi_audio`). The build renders any new or changed phrase and removes clips that are no longer used. To announce a new service, add it under `services:` in `phrases.yaml` and to the node's `services` parameter.
 

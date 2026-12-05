@@ -35,7 +35,7 @@ CASES = {
     'teleop': ('lekiwi_control/launch/teleop.launch.py', {'joy': 'true'}),
     'ekf': ('lekiwi_navigation/launch/ekf.launch.py', {}),
     'slam': ('lekiwi_navigation/launch/slam.launch.py', {}),
-    'nav2': ('lekiwi_navigation/launch/nav2.launch.py', {}),
+    'nav2': ('lekiwi_navigation/launch/nav2.launch.py', {'use_composition': 'true'}),
     'nav2_processes': ('lekiwi_navigation/launch/nav2.launch.py', {'use_composition': 'false'}),
 }
 CONFIGS = [
@@ -290,7 +290,8 @@ def test_ekf_frames_and_diagnostics(ns):
     ekf = node('ekf', ns, 'ekf_node')
     assert dicts(ekf['parameters']) == {
         'use_sim_time': False, 'map_frame': f'{p}map', 'odom_frame': f'{p}odom',
-        'base_link_frame': f'{p}base_footprint', 'world_frame': f'{p}odom'}
+        'base_link_frame': f'{p}base_footprint', 'world_frame': f'{p}odom',
+        'base_link_frame_output': f'{p}base_footprint'}
     assert ('/diagnostics', 'diagnostics') in remaps(ekf)
 
 

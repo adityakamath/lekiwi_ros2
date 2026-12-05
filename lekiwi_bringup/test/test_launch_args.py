@@ -432,7 +432,7 @@ def test_camera_fps_is_not_a_launch_argument_and_real_rates_come_from_yaml(monke
     driver = next(a for a in _unwrapped(module.launch_setup(context)) if isinstance(a, IncludeLaunchDescription))
     args = dict(driver.launch_arguments)
     assert 'camera_fps' not in args
-    assert args['color_fps'] == '15'
+    assert args['color_fps'] == '10'
     assert args['depth_fps'] == '5'
 
 
@@ -538,7 +538,7 @@ def test_orbbec_component_receives_configured_camera_rates():
         parameters.update(values)
     configured = yaml.safe_load((package / 'config/gemini2.yaml').read_text())[
         '/**/gemini2/gemini2']['ros__parameters']
-    assert parameters['color_fps'] == configured['color_fps'] == 15
+    assert parameters['color_fps'] == configured['color_fps'] == 10
     assert parameters['depth_fps'] == configured['depth_fps'] == 5
     assert parameters['enable_colored_point_cloud'] is False
     assert parameters['enable_point_cloud'] is False
@@ -570,3 +570,19 @@ def test_gemini2_checks_depth_at_startup_and_reboots_the_camera(monkeypatch):
     assert ' /gemini2/depth/image_raw ' in command  # no namespace: unprefixed names
     context.launch_configurations['enable_camera'] = 'false'
     assert module.launch_setup(context) == []
+
+
+class TestRejectedBeforeAnyNode:
+    """Bad arguments must fail in lekiwi.launch.py itself, before it includes anything."""
+
+    @pytest.mark.parametrize('overrides', [
+        {'fusion_mode': 'bogus'},
+        {'mission': 'bogus'},
+        {'mission': 'slam'},
+        {'mission': 'amcl', 'map_name': 'does_not_exist'},
+        {'wp_loops': '-1'},
+        {'use_composition': 'maybe'},
+    ])
+    def test_raises(self, overrides):
+        with pytest.raises(RuntimeError):
+            _validate_setup('lekiwi_bringup', 'lekiwi.launch.py', overrides)

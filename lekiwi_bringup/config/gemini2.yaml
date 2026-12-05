@@ -1,7 +1,7 @@
 # Real Gemini 2 stream settings, read by gemini2.launch.py (every key is required).
 /**/gemini2/gemini2:
   ros__parameters:
-    color_fps: 15
+    color_fps: 10  # with depth at 5 FPS the driver delivers only about 10 even if 15 is requested
     depth_fps: 5
     # Must be sizes the camera offers: the driver exits on an unsupported profile (424x240 color does not exist).
     color_width: 640

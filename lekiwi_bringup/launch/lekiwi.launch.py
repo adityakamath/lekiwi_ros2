@@ -2,6 +2,7 @@
 """Launch the LeKiwi base and the assemblies selected in hardware.yaml."""
 
 
+import importlib.util
 import os
 import re
 import tempfile
@@ -10,6 +11,7 @@ import yaml
 
 from lekiwi_mujoco.hardware_config import load_hardware_config
 
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, OpaqueFunction, SetLaunchConfiguration, TimerAction)
@@ -29,6 +31,14 @@ def _launch_arg_as_bool(context, name: str) -> bool:
     raise RuntimeError(
         f"[lekiwi.launch.py] Launch argument '{name}' must be true/false or 1/0, got {value!r}."
     )
+
+
+def _load_launch_file(path):
+    """Import another launch file, to run its argument checks before anything starts."""
+    spec = importlib.util.spec_from_file_location(os.path.basename(path).replace('.', '_'), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def launch_setup(context):
@@ -78,6 +88,14 @@ def _launch_actions(context, prefix):
             f"(fusion_mode:={fusion_mode!r} needs the BNO055)."
         )
 
+    # Checked here, before any process starts: the included files only reach these checks
+    # after control's nodes are running, and failing then can leave them behind.
+    if not wp_loops.strip().isdigit():
+        raise RuntimeError(
+            f"[lekiwi.launch.py] Launch argument 'wp_loops' must be a non-negative integer, got {wp_loops!r}."
+        )
+    _launch_arg_as_bool(context, 'use_composition')
+
     if sim:
         # Running in MuJoCo implies sim time and mock hardware - forced here defensively
         # rather than relying solely on control.launch.py's mujoco branch never opening the real port.
@@ -87,6 +105,11 @@ def _launch_actions(context, prefix):
 
     pkg_control = FindPackageShare('lekiwi_control').perform(context)
     pkg_nav     = FindPackageShare('lekiwi_navigation').perform(context)
+
+    nav_launch = os.path.join(get_package_share_directory('lekiwi_navigation'), 'launch')
+    _load_launch_file(os.path.join(nav_launch, 'ekf.launch.py')).ekf_config(fusion_mode)
+    if hardware['lidar']:
+        _load_launch_file(os.path.join(nav_launch, 'slam.launch.py')).check_mission(mission, map_name)
 
     def include(pkg, path, args=None):
         return IncludeLaunchDescription(
@@ -289,7 +312,7 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             'use_composition',
-            default_value='true',
+            default_value='false',
             description='Load the Nav2 nodes into one container instead of one process each '
                         '(same names, parameters and remappings).',
         ),

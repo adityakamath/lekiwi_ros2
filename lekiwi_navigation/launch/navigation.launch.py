@@ -121,7 +121,7 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             'use_composition',
-            default_value='true',
+            default_value='false',
             description='Forwarded to nav2.launch.py: load the Nav2 nodes into one container.',
         ),
         ekf,

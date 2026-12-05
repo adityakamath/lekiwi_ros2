@@ -22,6 +22,7 @@
 
 /**/controller_server:
   ros__parameters:
+    odom_topic: odometry/filtered   # EKF output; the default 'odom' has no publisher
     controller_frequency: 10.0       # Hz
     costmap_update_timeout: 0.30
     min_x_velocity_threshold: 0.001
@@ -50,7 +51,7 @@
       model_dt: 0.1                 # s; matches 1/controller_frequency (0.05 at 20 Hz stalled MPPI at ~0.01 m/s)
       batch_size: 1250             # reduced from 2000 for Pi5
       vx_std: 0.2
-      vy_std: 0.2
+      vy_std: 0.15                 # a little below vx_std, so forward is preferred over strafing
       wz_std: 0.4
       ax_max: 1.0                  # m/s² — must match base_controller
       ax_min: -1.0
@@ -63,6 +64,8 @@
       temperature: 0.3
       gamma: 0.015
       motion_model: "Omni"         # holonomic — robot can move in any direction
+      Omni:
+        plugin: "mppi::OmniMotionModel"
       visualize: false             # saves CPU
       regenerate_noises: true
       critics:
@@ -118,15 +121,15 @@
       PathAngleCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 2.0
+        cost_weight: 4.0           # tends to face the path (depth camera), without forcing it
         offset_from_furthest: 4
         threshold_to_consider: 0.5
-        max_angle_to_furthest: 1.0
+        max_angle_to_furthest: 0.785
         mode: 0                    # FORWARD
       PreferForwardCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 5.0           # Nav2 default; allows strafing while preferring forward motion
+        cost_weight: 5.0           # Nav2 default; prefers forward, reverses when the situation needs it
         threshold_to_consider: 0.5
 
 /**/local_costmap:
