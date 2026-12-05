@@ -1,6 +1,6 @@
 # LeKiwi ROS 2
 
-[![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy_%7C_Kilted-blue?logo=ros)](https://docs.ros.org)
+[![ROS 2](https://img.shields.io/badge/ROS_2-Kilted-blue?logo=ros)](https://docs.ros.org)
 [![CI](https://github.com/adityakamath/lekiwi_ros2/actions/workflows/ci.yml/badge.svg)](https://github.com/adityakamath/lekiwi_ros2/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
@@ -138,7 +138,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 ## Installation
 
-Requires ROS 2 Kilted or Jazzy (`ros2_control`, Nav2, slam_toolbox, robot_localization, laser_filters, `joy` and `joy_teleop` are installed by `rosdep` below). The simulation with `sim:=true` and the camera driver steps are for Kilted.
+Requires ROS 2 Kilted (`ros2_control`, Nav2, slam_toolbox, robot_localization, laser_filters, `joy` and `joy_teleop` are installed by `rosdep` below).
 
 ```bash
 source /opt/ros/$ROS_DISTRO/setup.bash
