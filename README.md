@@ -6,6 +6,9 @@
 
 ROS 2 software stack for the LeKiwi 3-wheel omnidirectional mobile robot. It provides holonomic drive with odometry, joystick teleoperation, SLAM and Nav2 navigation, motor diagnostics, battery monitoring, spoken status announcements and a MuJoCo simulation.
 
+> [!WARNING]
+> **The `jazzy` branch has not been tested with real hardware.**
+
 <img width="1008" height="629" alt="Screenshot 2026-11-24 at 02 19 50" src="https://github.com/user-attachments/assets/4ddb07ce-d0cd-4c84-a147-4717f0dbadfc" />
 
 ## ⚠️ Safety and Warnings
