@@ -23,7 +23,7 @@ def _launch(overrides, tmp_path):
     return module, context, config
 
 
-@pytest.mark.parametrize('disabled', [None, 'lidar', 'imu', 'respeaker', 'sparkfun_sensor', 'gemini2', 'shelf', 'rpi5'])
+@pytest.mark.parametrize('disabled', [None, 'lidar', 'imu', 'respeaker', 'vl53l5cx', 'gemini2', 'shelf', 'rpi5'])
 def test_hardware_file_reaches_xacro(disabled, tmp_path, monkeypatch):
     module, context, config = _launch({disabled: False} if disabled else {}, tmp_path)
     commands = []
@@ -42,9 +42,9 @@ def test_hardware_file_reaches_xacro(disabled, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('settings,expected', [
-    ({'sparkfun_sensor': False}, {'lidar'}),
+    ({'vl53l5cx': False}, {'lidar'}),
     ({'lidar': False}, {'tof'}),
-    ({'lidar': False, 'sparkfun_sensor': False}, set()),
+    ({'lidar': False, 'vl53l5cx': False}, set()),
 ])
 def test_simulation_uses_same_file_and_only_present_sensor_plugins(settings, expected, tmp_path, monkeypatch):
     module, context, config = _launch(settings, tmp_path)

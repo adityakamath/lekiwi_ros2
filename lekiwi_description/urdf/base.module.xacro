@@ -84,7 +84,7 @@
     </xacro:if>
 
     <!-- Shared LiDAR/SparkFun mount; stays while either sensor is fitted. -->
-    <xacro:if value="${has_lidar or has_sparkfun_sensor}">
+    <xacro:if value="${has_lidar or has_vl53l5cx}">
       <xacro:lekiwi_base_component name="lidar_plate" mesh="lidar_plate_assembly"
                                    material="base_light_grey" rgba="${light_grey_rgba}"/>
     </xacro:if>
@@ -97,7 +97,7 @@
     </xacro:if>
 
     <!-- SparkFun sensor and mounting plate -->
-    <xacro:if value="${has_sparkfun_sensor}">
+    <xacro:if value="${has_vl53l5cx}">
       <xacro:lekiwi_vl53l5cx_module/>
     </xacro:if>
 

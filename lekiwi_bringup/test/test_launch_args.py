@@ -57,7 +57,7 @@ class TestLekiwiBringupArgs:
     EXPECTED_ARGS = [
         'enable_camera', 'diagnostics', 'use_mock', 'joy',
         'sts_serial_port', 'mujoco_model',
-        'fusion_mode', 'hardware_config', 'pointcloud',
+        'fusion_mode', 'hardware_config', 'pointcloud', 'depth_costmap',
         'mission', 'map_name', 'wp_loops', 'use_sim_time',
     ]
 
@@ -133,7 +133,7 @@ def test_camera_enable_is_forwarded_and_driver_is_lazy(enabled, sim, monkeypatch
 
     monkeypatch.setattr(FindPackageShare, 'find', find)
     monkeypatch.setattr(module, 'load_hardware_config', lambda path: dict(
-        sparkfun_sensor=False, respeaker=False, gemini2=True, shelf=True,
+        vl53l5cx=False, respeaker=False, gemini2=True, shelf=True,
         lidar=True, imu=True, battery_monitor=True))
     actions = _unwrapped(module.launch_setup(context))
     control_args = dict(actions[0].launch_arguments)
@@ -175,7 +175,7 @@ def test_base_uses_its_own_camera_launch(monkeypatch):
 
     monkeypatch.setattr(FindPackageShare, 'find', find)
     monkeypatch.setattr(module, 'load_hardware_config', lambda path: dict(
-        sparkfun_sensor=False, respeaker=False, gemini2=True, shelf=True,
+        vl53l5cx=False, respeaker=False, gemini2=True, shelf=True,
         lidar=True, imu=True, battery_monitor=True))
     actions = _unwrapped(module.launch_setup(context))
     source = actions[-1].launch_description_source
@@ -217,7 +217,7 @@ def test_gemini2_cloudini_compressor_only_with_pointcloud(monkeypatch):
 
 
 @pytest.mark.parametrize('disabled,absent_includes,retained_includes', [
-    ('sparkfun_sensor', {'tof.launch.py'}, {'laser.launch.py', 'audio.launch.py'}),
+    ('vl53l5cx', {'tof.launch.py'}, {'laser.launch.py', 'audio.launch.py'}),
     ('respeaker', {'audio.launch.py'}, {'laser.launch.py', 'tof.launch.py'}),
     ('gemini2', {'gemini2.launch.py'}, {'laser.launch.py', 'tof.launch.py'}),
     ('shelf', set(), {'laser.launch.py', 'tof.launch.py', 'audio.launch.py'}),
@@ -280,10 +280,10 @@ def test_robot_composition_and_fusion_come_only_from_hardware_file( tmp_path, mo
         if isinstance(action, DeclareLaunchArgument):
             declared.append(action.name)
             action.execute(context)
-    assert not {'imu', 'battery_monitor', 'respeaker', 'lidar', 'sparkfun_sensor',
+    assert not {'imu', 'battery_monitor', 'respeaker', 'lidar', 'vl53l5cx',
                 'gemini2', 'shelf', 'rpi5', 'speaker', 'tray', 'payload'} & set(declared)
     config = tmp_path / 'hardware.yaml'
-    config.write_text(yaml.safe_dump({'respeaker': False, 'sparkfun_sensor': False}))
+    config.write_text(yaml.safe_dump({'respeaker': False, 'vl53l5cx': False}))
     context.launch_configurations['hardware_config'] = str(config)
     monkeypatch.setattr(FindPackageShare, 'find', lambda self, package: '/unused/' + package)
     actions = _unwrapped(module.launch_setup(context))
@@ -375,7 +375,7 @@ def test_navigation_and_default_sensors_launch(sim, tmp_path, monkeypatch):
         if isinstance(action, DeclareLaunchArgument):
             action.execute(context)
     config = tmp_path / 'hardware.yaml'
-    config.write_text(yaml.safe_dump(dict(respeaker=False, sparkfun_sensor=False, gemini2=False)))
+    config.write_text(yaml.safe_dump(dict(respeaker=False, vl53l5cx=False, gemini2=False)))
     # A debug override must not request a sensor that is not fitted.
     context.launch_configurations.update(hardware_config=str(config), sim=str(sim).lower(),
                                          fusion_mode='imu')

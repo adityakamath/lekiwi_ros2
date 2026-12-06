@@ -7,7 +7,7 @@
     robot_base_frame: base_footprint
     odom_topic: odometry/filtered
     bt_loop_duration: 10
-    default_server_timeout: 20
+    default_server_timeout: 200   # ms; 20 aborted goals on a loaded Pi 5
     wait_for_service_timeout: 1000
     navigators: ["navigate_to_pose"]
     navigate_to_pose:

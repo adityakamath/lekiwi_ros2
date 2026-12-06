@@ -110,7 +110,7 @@ imu: true
 battery_monitor: true
 rpi5: true
 respeaker: true
-sparkfun_sensor: true
+vl53l5cx: true
 gemini2: true
 shelf: true
 ```
@@ -123,7 +123,7 @@ shelf: true
 | `shelf` | Tray and shelf spacers |
 | `rpi5` | Raspberry Pi 5 case; false removes the case for a replacement computer |
 | `respeaker` | Microphone, control board, speaker, and all their mounts |
-| `sparkfun_sensor` | VL53L5CX only; the shared mounting plate stays while the LiDAR is on |
+| `vl53l5cx` | VL53L5CX only; the shared mounting plate stays while the LiDAR is on |
 | `gemini2` | Base Gemini 2 and mount, plus camera streaming |
 
 The switches are independent. Each assembly's links, mounts and joints live in

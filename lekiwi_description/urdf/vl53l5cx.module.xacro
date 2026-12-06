@@ -31,7 +31,7 @@
     <joint name="tof_joint" type="fixed">
       <parent link="base_link"/>
       <child link="tof_link"/>
-      <origin xyz="${tof_base_offset_x} ${tof_base_offset_y} ${tof_base_offset_z}" rpy="0 0 ${tof_offset_rz}"/>
+      <origin xyz="${tof_base_offset_x} ${tof_base_offset_y} ${tof_base_offset_z}" rpy="${tof_offset_rx} ${tof_offset_ry} ${tof_offset_rz}"/>
     </joint>
 
     <!-- tof_frame fixed joint -->

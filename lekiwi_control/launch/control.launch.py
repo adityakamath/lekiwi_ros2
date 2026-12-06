@@ -158,13 +158,13 @@ def launch_setup(context):
 
     # Remove plugin entries for absent devices as well as their processing nodes.
     sensor_plugins = f'{pkg_mujoco}/config/mujoco_ros2_control_plugins.yaml'
-    if hw_type == 'mujoco' and not (hardware['sparkfun_sensor'] and hardware['lidar']):
+    if hw_type == 'mujoco' and not (hardware['vl53l5cx'] and hardware['lidar']):
         with open(sensor_plugins) as stream:
             plugin_config = yaml.safe_load(stream)
         plugins = plugin_config['/**']['ros__parameters']['mujoco_plugins']
         lidar_plugin = plugins['mujoco_3d_lidar_plugin']
         for name in ('lidar', 'tof'):
-            if not hardware['lidar' if name == 'lidar' else 'sparkfun_sensor']:
+            if not hardware['lidar' if name == 'lidar' else 'vl53l5cx']:
                 lidar_plugin.pop(name, None)
         if not {'lidar', 'tof'} & lidar_plugin.keys():
             plugins.pop('mujoco_3d_lidar_plugin')
@@ -177,7 +177,7 @@ def launch_setup(context):
     if hardware['lidar']:
         plugins.setdefault('mujoco_3d_lidar_plugin', {})['lidar'] = {
             'frame_name': f'{prefix}laser_frame', 'topic': in_namespace('scan_raw')}
-    if hardware['sparkfun_sensor']:
+    if hardware['vl53l5cx']:
         plugins.setdefault('mujoco_3d_lidar_plugin', {})['tof'] = {
             'frame_name': f'{prefix}tof_frame', 'topic': in_namespace('tof/pointcloud_raw')}
     if enable_camera:
@@ -228,7 +228,7 @@ def launch_setup(context):
                 parameters=[f'{pkg_mujoco}/config/{filter_file}', {'use_sim_time': True}],
                 remappings=[('scan', 'scan_raw'), ('scan_filtered', 'scan')],
             ))
-        if hardware['sparkfun_sensor']:
+        if hardware['vl53l5cx']:
             sim_nodes.append(Node(
                 package='lekiwi_mujoco', executable='tof_pointcloud',
                 name='tof_pointcloud', output='log',

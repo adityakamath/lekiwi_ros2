@@ -71,7 +71,7 @@ def test_disabled_assemblies_are_absent_and_model_steps(components, removed, ret
 
 
 @pytest.mark.parametrize('components,expected', [
-    ({'sparkfun_sensor': False}, {'lidar'}), ({}, {'lidar', 'tof'}),
+    ({'vl53l5cx': False}, {'lidar'}), ({}, {'lidar', 'tof'}),
 ])
 def test_native_plugins_follow_present_sensor_frames(tmp_path, components, expected):
     config = tmp_path / 'hardware.yaml'
@@ -90,7 +90,7 @@ def test_native_plugins_follow_present_sensor_frames(tmp_path, components, expec
 ])
 def test_sensor_plate_follows_either_sensor(lidar, tof, expected, tmp_path):
     config = tmp_path / 'hardware.yaml'
-    config.write_text(yaml.safe_dump({'lidar': lidar, 'sparkfun_sensor': tof}))
+    config.write_text(yaml.safe_dump({'lidar': lidar, 'vl53l5cx': tof}))
     spec = builder.build_robot_spec(hardware_config=config)
     urdf, _ = builder.expand_urdf({'lekiwi_description': DESCRIPTION}, builder.control_package(), config)
     assert (urdf.find("link[@name='lidar_plate_link']") is not None) is expected
