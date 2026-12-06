@@ -54,6 +54,8 @@ The main arguments are in the [repository README](../README.md#launch-arguments)
 | `hardware_config` | `config/hardware.yaml` in this package | Hardware composition profile, forwarded to control and model generation |
 | `enable_camera` | `true` | Real or simulated camera publishing on/off; camera geometry remains selected |
 | `pointcloud` | `false` | One colored cloud in hardware or simulation; the real driver also starts Cloudini compression. Off by default |
+| `depth_costmap` | `false` | Build a 3D octomap from the depth camera cloud, for display (`/depth_costmap/occupied_cells_vis_array`). Starts only when `depth_costmap:=true` and `pointcloud:=true` with the camera. Nav2 does not use it |
+| `ceiling_costmap` | `false` | Build a 3D octomap from the ToF imager, for display (`/ceiling_costmap/occupied_cells_vis_array`). Starts only when `ceiling_costmap:=true` and the ToF is enabled (`vl53l5cx: true`, the default); its subscription keeps the sensor ranging. Nav2 does not use it |
 | `sts_serial_port`, `use_mock` | `""` | Servo serial port and mock mode; empty uses `lekiwi_control`'s `urdf_config.yaml` |
 | `mujoco_model` | `""` | `sim` only: a pre-built MJCF; empty generates one at launch |
 | `use_sim_time` | `false` | Use `/clock`; forced on with `sim:=true` |
@@ -87,7 +89,7 @@ flowchart TD
     SQ -- "yes" --> S["nothing more: the sensors come from<br/>MuJoCo plugins, and there is no LiDAR driver,<br/>ToF imager, audio, battery monitor or camera driver"]
     SQ -- "no: real hardware" --> R(("real robot"))
     R -->|"lidar: true"| LD["laser.launch.py<br/>LD06 LiDAR"]
-    R -->|"sparkfun_sensor: true<br/>after 20 s"| T["tof.launch.py<br/>ToF imager"]
+    R -->|"vl53l5cx: true<br/>after 20 s"| T["tof.launch.py<br/>ToF imager"]
     R -->|"respeaker: true"| A["lekiwi_audio"]
     R -->|"battery_monitor: true"| B["ina260_battery_monitor<br/>(battery_nodes, one process)"]
     R -->|"gemini2: true<br/>streaming follows enable_camera"| G["gemini2.launch.py<br/>Gemini 2 driver"]
@@ -131,7 +133,7 @@ The real camera is started by `gemini2.launch.py`; `sim:=true` and `enable_camer
 
 ## ToF imager
 
-The SparkFun VL53L5CX (8×8 zones, 45° field of view) faces up from the rear plate. `tof.launch.py` runs [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) as a lifecycle node with `config/tof.yaml`, configures it and activates it once configured. The 8×8 point cloud is `tof/pointcloud` (`sensor_msgs/PointCloud2`, ranging at the 10 Hz set in `config/tof.yaml`) in `tof_frame`: +z along the sensor's boresight (up), +x to the robot's right and +y forward. The frame's yaw is set in the URDF (see the [description README](../lekiwi_description/README.md#tof-imager)). In simulation the same topic comes from the MuJoCo model (see [`lekiwi_mujoco`](../lekiwi_mujoco/README.md#tof-imager)); the same `sparkfun_sensor` hardware setting selects it there.
+The SparkFun VL53L5CX (8×8 zones, 45° field of view) faces up from the rear plate. `tof.launch.py` runs [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) as a lifecycle node with `config/tof.yaml`, configures it and activates it once configured. The 8×8 point cloud is `tof/pointcloud` (`sensor_msgs/PointCloud2`, ranging at the 10 Hz set in `config/tof.yaml`) in `tof_frame`: +z along the sensor's boresight (up), +x to the robot's right and +y forward. The frame's yaw is set in the URDF (see the [description README](../lekiwi_description/README.md#tof-imager)). In simulation the same topic comes from the MuJoCo model (see [`lekiwi_mujoco`](../lekiwi_mujoco/README.md#tof-imager)); the same `vl53l5cx` hardware setting selects it there.
 
 Real robot only, once per robot: enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses (`pip3 install --break-system-packages ./modules/tof_imager_ros/vl53l5cx_python`; the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use) has the I2C steps). If the node exits at start, `ros2 launch` shows why: `No module named 'vl53l5cx'` means the library is missing from that Python, and `Sensor not alive` means wiring or the I2C address. Check it with:
 
@@ -140,7 +142,7 @@ ros2 lifecycle get /tof_imager         # active
 ros2 topic hz /tof/pointcloud          # published only while something subscribes
 ```
 
-Set `sparkfun_sensor: false` in `hardware.yaml` if no sensor is fitted.
+Set `vl53l5cx: false` in `hardware.yaml` if no sensor is fitted.
 
 The ToF imager starts 20 s after launch, once the controllers are active. It reads the sensor only while `tof/pointcloud` has a subscriber.
 

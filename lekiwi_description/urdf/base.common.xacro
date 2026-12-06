@@ -8,7 +8,7 @@
   <xacro:property name="has_imu" value="${hardware.get('imu', True)}"/>
   <xacro:property name="has_rpi5" value="${hardware.get('rpi5', True)}"/>
   <xacro:property name="has_respeaker" value="${hardware.get('respeaker', True)}"/>
-  <xacro:property name="has_sparkfun_sensor" value="${hardware.get('sparkfun_sensor', True)}"/>
+  <xacro:property name="has_vl53l5cx" value="${hardware.get('vl53l5cx', True)}"/>
   <xacro:property name="has_gemini2" value="${hardware.get('gemini2', True)}"/>
   <xacro:property name="has_shelf" value="${hardware.get('shelf', True)}"/>
 
@@ -64,6 +64,8 @@
   <xacro:property name="tof_base_offset_x" value="-0.0273"/>
   <xacro:property name="tof_base_offset_y" value="0.0827"/>
   <xacro:property name="tof_base_offset_z" value="0.0955"/>
+  <xacro:property name="tof_offset_rx" value="0"/>   <!-- roll and pitch of the mount: 0 faces up; pitch -pi/2 faces forward -->
+  <xacro:property name="tof_offset_ry" value="0"/>
   <xacro:property name="tof_offset_rz" value="${pi}"/>
   <!-- tof_frame: the chip's top-face centre in tof_link; +z is the boresight tof_imager_ros ranges along. The yaw
        turns the driver's pixel axes onto the robot's: measured by moving a sheet from the back to the front of the

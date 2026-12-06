@@ -1,0 +1,30 @@
+# 3D occupancy maps (OctoMap) from sensors other than the LiDAR, for display and other uses. Nav2's planner, controller
+# and collision monitor do not use them (see nav2.yaml: LiDAR scan only). Points are placed with TF, so a sensor mounted
+# differently only needs its URDF mount changed. Heights are metres in the odom frame, which sits on the floor.
+# Each map is an octomap_server in its own namespace: /<name>/occupied_cells_vis_array (MarkerArray, Foxglove),
+# /<name>/octomap_point_cloud_centers (PointCloud2), /<name>/octomap_binary and octomap_full (octomap_msgs) and
+# /<name>/projected_map (a 2D occupancy grid of the same map).
+
+/**/depth_costmap/octomap_server:
+  ros__parameters:
+    frame_id: odom
+    base_frame_id: base_footprint
+    resolution: 0.05
+    sensor_model.max_range: 2.0      # the depth camera is reliable to about this
+    point_cloud_min_z: -0.05
+    point_cloud_max_z: 2.5
+    filter_ground_plane: false
+    latch: false
+    publish_free_space: false
+
+/**/ceiling_costmap/octomap_server:
+  ros__parameters:
+    frame_id: odom
+    base_frame_id: base_footprint
+    resolution: 0.1
+    sensor_model.max_range: 4.0      # the VL53L5CX reaches 4 m
+    point_cloud_min_z: 0.0
+    point_cloud_max_z: 4.0
+    filter_ground_plane: false
+    latch: false
+    publish_free_space: false
