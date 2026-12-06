@@ -29,7 +29,7 @@ to match the fitted hardware, then launch normally. All switches default to `tru
 | `battery_monitor` | INA260 battery monitor and events (real robot only) |
 | `rpi5` | Raspberry Pi 5 case mesh |
 | `respeaker` | Microphone, control board, speaker, mounts and real-robot audio announcements |
-| `sparkfun_sensor` | VL53L5CX and ToF processing; the shared mounting plate stays while the LiDAR is on |
+| `vl53l5cx` | VL53L5CX and ToF processing; the shared mounting plate stays while the LiDAR is on |
 | `gemini2` | Gemini 2, mount and camera processing |
 | `shelf` | Tray and shelf spacers together |
 
@@ -157,7 +157,7 @@ source install/setup.bash
 
 - `rosdep` needs `sudo rosdep init && rosdep update` once. With `-r` it continues past two messages: `ament_python` has no rosdep rule, and `orbbec_camera` is unresolved until you build the driver (below).
 - `--symlink-install` links the installed URDF, meshes and configs to the source tree, so edits take effect without a rebuild. Without it they are copies that go stale after an edit. Always build with it: a build without it leaves real directories under `build/` where a later `--symlink-install` build needs symlinks, and `orbbec_camera_msgs` then fails with `failed to create symbolic link ... Is a directory`. Delete the directory it names (`build/<pkg>/ament_cmake_python/<pkg>/<pkg>`) and build again.
-- **ToF imager (real robot):** enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses, e.g. `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python` (details in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use)). Without it the ToF node exits at start with `No module named 'vl53l5cx'`; set `sparkfun_sensor: false` in `hardware.yaml` to skip it. Not needed for `sim:=true`.
+- **ToF imager (real robot):** enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses, e.g. `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python` (details in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use)). Without it the ToF node exits at start with `No module named 'vl53l5cx'`; set `vl53l5cx: false` in `hardware.yaml` to skip it. Not needed for `sim:=true`.
 - **Real camera:** build the Orbbec Gemini 2 driver, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` as given there, or a workspace-wide `colcon build` fails on it.
 - **Simulation (`sim:=true`):** `sudo apt install ros-kilted-mujoco-ros2-control ros-kilted-mujoco-ros2-control-plugins` and `pip install -r lekiwi_mujoco/requirements.txt`; see [`lekiwi_mujoco`](lekiwi_mujoco/README.md#requirements).
 
@@ -209,7 +209,7 @@ The most common arguments for `lekiwi.launch.py` (`--show-arguments` lists them 
 
 Which sensors are fitted comes from `hardware.yaml`. With the default profile, bringup launches full navigation and the collision-monitor velocity path; real sensor drivers and battery monitoring are skipped in simulation. Without a LiDAR (`lidar: false`) only the EKF runs and commands go straight to the base. Without an IMU (`imu: false`) use `fusion_mode:=odom`.
 
-Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). Real camera rates are configured in `lekiwi_bringup/config/gemini2.yaml` (color 10 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`lekiwi_bringup`](lekiwi_bringup/README.md#camera).
+Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). `depth_costmap:=true` and `ceiling_costmap:=true` add display-only 3D octomaps from the depth cloud (needs `pointcloud:=true`) and the ToF imager; both are off by default and Nav2 does not use them (see [`lekiwi_navigation`](lekiwi_navigation/README.md#display-only-3d-maps)). Real camera rates are configured in `lekiwi_bringup/config/gemini2.yaml` (color 10 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`lekiwi_bringup`](lekiwi_bringup/README.md#camera).
 
 ### Running with a namespace
 

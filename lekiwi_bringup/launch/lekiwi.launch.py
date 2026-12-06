@@ -68,6 +68,8 @@ def _launch_actions(context, prefix):
     fusion_mode         = LaunchConfiguration('fusion_mode').perform(context)
     map_name            = LaunchConfiguration('map_name').perform(context)
     pointcloud          = _launch_arg_as_bool(context, 'pointcloud')
+    depth_costmap       = _launch_arg_as_bool(context, 'depth_costmap')
+    ceiling_costmap     = _launch_arg_as_bool(context, 'ceiling_costmap')
     mission             = LaunchConfiguration('mission').perform(context)
     wp_loops            = LaunchConfiguration('wp_loops').perform(context)
     use_composition     = LaunchConfiguration('use_composition').perform(context)
@@ -79,7 +81,7 @@ def _launch_actions(context, prefix):
     mujoco_model        = LaunchConfiguration('mujoco_model').perform(context)
     mujoco_scene        = LaunchConfiguration('mujoco_scene').perform(context)
 
-    tof, audio = (hardware[name] for name in ('sparkfun_sensor', 'respeaker'))
+    tof, audio = (hardware[name] for name in ('vl53l5cx', 'respeaker'))
     enable_camera = enable_camera and hardware['gemini2']
 
     if not hardware['imu'] and fusion_mode in ('base', 'imu'):
@@ -135,6 +137,10 @@ def _launch_actions(context, prefix):
         control_args['mujoco_scene'] = mujoco_scene
     control = include(pkg_control, 'launch/control.launch.py', control_args)
 
+    # Display-only maps: Nav2 plans on LiDAR and the EKF alone. Each needs the sensor that feeds it.
+    sensor_costmaps = [name for name, wanted in (('depth_costmap', depth_costmap and pointcloud and enable_camera),
+                                                 ('ceiling_costmap', ceiling_costmap and hardware['vl53l5cx'])) if wanted]
+
     if hardware['lidar']:
         nav = include(pkg_nav, 'launch/navigation.launch.py', {
             'fusion_mode':  fusion_mode,
@@ -144,6 +150,8 @@ def _launch_actions(context, prefix):
             'diagnostics':  str(diagnostics).lower(),
             'wp_loops':     wp_loops,
             'use_composition': use_composition,
+            'costmaps':     ','.join(sensor_costmaps),
+            'frame_prefix': prefix,
         })
     else:
         # SLAM, Nav2 and the collision monitor need /scan; only the odometry EKF runs.
@@ -290,6 +298,18 @@ def generate_launch_description():
             'pointcloud',
             default_value='false',
             description='Publish the Gemini 2 colored point cloud; the real camera also publishes the Cloudini-compressed cloud.',
+        ),
+        DeclareLaunchArgument(
+            'depth_costmap',
+            default_value='false',
+            description=('Build a 3D octomap (/depth_costmap/...) from the depth camera point cloud, for display and other '
+                         'uses. Nav2 does not use it. Starts only when depth_costmap:=true and pointcloud:=true with the camera.'),
+        ),
+        DeclareLaunchArgument(
+            'ceiling_costmap',
+            default_value='false',
+            description=('Build a 3D octomap (/ceiling_costmap/...) from the ToF imager, for display and other '
+                         'uses. Nav2 does not use it. Starts only when ceiling_costmap:=true and the ToF imager is enabled (vl53l5cx: true).'),
         ),
         DeclareLaunchArgument(
             'mission',

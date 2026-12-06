@@ -6,12 +6,12 @@ Navigation for LeKiwi: sensor fusion, mapping, localization, path planning and p
 
 | Path | Purpose |
 |------|---------|
-| `launch/navigation.launch.py` | The entry point: forwards the shared arguments to the three launch files below |
+| `launch/navigation.launch.py` | The entry point: forwards the shared arguments to the three launch files below, and starts the display-only 3D maps |
 | `launch/ekf.launch.py` | The EKF that publishes `odom -> base_footprint` and `/odometry/filtered` |
 | `launch/slam.launch.py` | slam_toolbox (mapping or localization), or a map server with AMCL |
 | `launch/nav2.launch.py` | The Nav2 nodes, the waypoint nodes and the zone-filter mask servers |
 | `config/robot_localization/` | EKF settings, one file per fusion mode |
-| `config/nav2/` | Nav2 (`nav2.yaml`), AMCL, slam_toolbox, map saver, waypoint recorder and Nav2 target settings |
+| `config/nav2/` | Nav2 (`nav2.yaml`), AMCL, slam_toolbox, map saver, waypoint recorder, Nav2 target and display-only octomap (`sensor_octomaps.yaml`) settings |
 | `lekiwi_navigation/` | `map_saver_node`, `waypoint_recorder_node` and `nav2_target_node` |
 | `lekiwi_navigation/util_velocity_limits.py` | Derives the Nav2 speed limits (MPPI, behavior server, velocity smoother) from the joystick axis scales in `lekiwi_control`'s `base_teleop.yaml`, so teleop and Nav2 share one set of numbers; `nav2.launch.py` applies them at launch |
 | `lekiwi_navigation/util_tf_on_demand.py` | `lookup_transform()`: one `map` <- `base_footprint` lookup through a short-lived TF listener, used by the map saver and waypoint recorder so idle nodes do not decode every `/tf` message (the EKF alone publishes at 30 Hz) |
@@ -43,6 +43,8 @@ ros2 launch lekiwi_navigation navigation.launch.py mission:=slam map_name:=livin
 | `wp_loops` | `0` | Waypoint patrol passes per start: `0` loops forever, `N>0` runs `N` passes |
 | `use_composition` | `true` | Load the Nav2 nodes into one container (`nav2_container`) instead of one process each (`false` runs them separately); same node names, parameters and remappings |
 | `diagnostics` | `false` | Publish the patrol status on `/diagnostics` |
+| `costmaps` | `""` | Display-only 3D maps to start, comma-separated: `depth_costmap`, `ceiling_costmap` (see [Display-only 3D maps](#display-only-3d-maps)); `lekiwi.launch.py` sets it from its `depth_costmap` and `ceiling_costmap` arguments |
+| `frame_prefix` | `""` | TF frame prefix of those maps, e.g. `robot1/` |
 | `use_sim_time` | `false` | Use `/clock` instead of system time |
 
 `nav2.launch.py` also takes `params_file` (default `config/nav2/nav2.yaml`), `autostart` and `log_level`.
@@ -119,6 +121,24 @@ stateDiagram-v2
 ```
 
 Stopping keeps the waypoints and the position, so the next start continues at the same waypoint; `/reset_waypoints` forgets both. A goal sent from RViz or Foxglove during a patrol is treated as a detour, and the patrol resumes afterwards. A waypoint that fails repeatedly is dropped. With `diagnostics:=true`, the patrol's progress is published on `/diagnostics`.
+
+## Display-only 3D maps
+
+`depth_costmap` and `ceiling_costmap` (launch arguments of `lekiwi.launch.py`, both `false` by default, so pass `depth_costmap:=true` / `ceiling_costmap:=true`) start them from `navigation.launch.py` (its `costmaps` argument): one `octomap_server` per map, building a 3D occupancy map (OctoMap) in `odom` from a point cloud. Nav2's planner, controller and collision monitor read neither: they use the LiDAR scan and the EKF only (`test_sensor_costmaps.py` checks this). Settings are in `config/nav2/sensor_octomaps.yaml`. Each map publishes, under its namespace (`/depth_costmap`, `/ceiling_costmap`):
+
+| Topic | Type | Use |
+|---|---|---|
+| `occupied_cells_vis_array` | `visualization_msgs/MarkerArray` | the voxels as cubes (Foxglove 3D panel) |
+| `octomap_point_cloud_centers` | `sensor_msgs/PointCloud2` | the occupied voxel centres |
+| `octomap_binary`, `octomap_full` | `octomap_msgs` | the octree, for other nodes |
+| `projected_map` | `nav_msgs/OccupancyGrid` | a flat view of the same map |
+
+- **depth_costmap** is built from `gemini2/depth_registered/points` out to 2 m at 5 cm voxels (about a fifth of one Pi core). Started when `depth_costmap:=true` and `pointcloud:=true` with the camera.
+- **ceiling_costmap** is built from `tof/pointcloud` (the VL53L5CX, up to 4 m) at 10 cm voxels. Started when `ceiling_costmap:=true` and the ToF is enabled (`vl53l5cx: true`, the default); its subscription keeps the sensor ranging.
+
+**Moving the ToF imager.** Points are placed through TF, so only the sensor's mount changes: edit `tof_base_offset_x/y/z` and `tof_offset_rx/ry/rz` (roll, pitch, yaw; pitch `-pi/2` faces forward) in `lekiwi_description/urdf/base.common.xacro`. The cloud's frame is `tof_frame` with +z along the boresight; if the pixel axes then appear mirrored, adjust `tof_frame_offset_rz`. The map is 3D, so no height band needs changing; a forward-facing sensor simply builds a map of what is ahead.
+
+The maps start with `navigation.launch.py`, so a robot without a LiDAR (EKF only) does not get them. The `octomap_server` package is released for Jazzy, Kilted and Lyrical.
 
 ## Nav2 target tracker
 
