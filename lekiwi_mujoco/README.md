@@ -3,7 +3,8 @@
 Simulation of the mobile base, tray and configured sensors, generated from the base URDF.
 
 - **Standalone:** a native viewer, a model builder and a benchmark, with no ROS needed.
-- **ROS simulation:** `sim:=true` runs the same launch files as the real robot against the model in `mujoco_ros2_control`.
+- **ROS simulation:** unsupported on Jazzy; `mujoco_3d_lidar` is not released for this distro.
+  ROS helper modules and configuration remain in the source, but the tools below run standalone.
 
 ## Contents
 
@@ -16,6 +17,7 @@ Simulation of the mobile base, tray and configured sensors, generated from the b
 | `lekiwi_mujoco/gemini2_depth.py`, `gemini2_cloud.py` | ROS helper nodes for the simulated Gemini 2: registered depth, and the optional colored cloud |
 | `lekiwi_mujoco/tof_pointcloud.py` | ROS helper node for the simulated ToF imager: rotates the plugin's cloud into `tof_frame` as `/tof/pointcloud` |
 | `lekiwi_mujoco/paths.py` | Locates the sibling packages' files, with `*_SHARE` environment overrides |
+| `lekiwi_mujoco/hardware_config.py` | Shared hardware-profile validation for launch files and model generation |
 | `config/` | Physics and servo parameters, ROS plugin configuration, camera rate, laser filters |
 | `mjcf/` | MJCF sources, the `scenes/` and the pre-built `lekiwi_base.xml` model |
 
@@ -172,35 +174,15 @@ sim.step(10, action=[1.0, 0.0, 0.0])  # normalized forward, lateral and yaw comm
 
 ### ROS simulation
 
-```sh
-colcon build --packages-up-to lekiwi_bringup && . install/setup.bash
-ros2 launch lekiwi_bringup lekiwi.launch.py sim:=true mujoco_scene:=home   # full stack, headless
-ros2 launch lekiwi_control control.launch.py ros2_control_hardware_type:=mujoco \
-    mujoco_headless:=true use_sim_time:=true mujoco_scene:=home            # control only
-```
-
-For the lightest camera setup, keep the default `pointcloud:=false`, lower `camera_publish_rate` in the camera plugin YAML if needed, or use `enable_camera:=false` to remove all simulated camera processing while retaining camera geometry.
-
-`sim:=true` needs no display; `mujoco_gui:=true` opens the MuJoCo viewer. To watch a headless run from another machine, start `foxglove_bridge` and connect Foxglove to `ws://<host>:8765`. The battery monitor and audio are not simulated. The sensors and services come from plugins configured in `config/`:
-
-| Topic or service | What it is |
-|------------------|------------|
-| `/scan` | Enabled LD06: native LiDAR publishes `/scan_raw`; the scan filter converts no-hit values to infinity |
-| `/tof/pointcloud` | The VL53L5CX: a second native lidar instance on `tof_frame` (8×8 rays over 45°, 4 m, 15 Hz) publishes `/tof/pointcloud_raw` in the plugin's axes; `tof_pointcloud` rotates it into `tof_frame` (+z along the sensor's boresight, up, as the real driver; its x and y axes follow the robot, see `tof_frame_offset_rz` in `base.common.xacro`). No-hits are NaN, where the real driver writes zeros |
-| `/gemini2/color/image_raw`, `/gemini2/depth/image_raw`, `/gemini2/color/camera_info` | Gemini camera images and shared intrinsics at 5 Hz |
-| `/gemini2/depth_registered/points` | Optional colored cloud (`pointcloud:=true`) |
-| `/gemini2/gyro_accel/sample` | Camera-mounted six-axis IMU |
-| `/free_joint_state_publisher/free_joint_states` | Ground-truth base pose and velocity |
-| `/emergency_stop` (`std_srvs/SetBool`, configurable service name) | Disables torque on every motor while enabled, matching the real robot's `sts_hardware_interface`; joints coast/drift freely, not held or braked; releasing hands control back |
-| `/external_wrench_plugin/apply_wrench` | Push a body for a test, for example to trigger Nav2 recoveries |
-| `/mujoco_ros2_control_node/{reset_world,set_free_joint_state,set_pause,step_simulation}` | Reset, teleport the base, pause and single-step the simulation |
-| `/joint_states`, `/imu_sensor_broadcaster/imu`, `/base_controller/odom` | From ros2_control on the simulated hardware |
-
-Notes for control-only runs: `control.launch.py` publishes `odom -> base_footprint` from wheel odometry (`enable_odom_tf:=true`), while `lekiwi.launch.py` turns it off (the EKF publishes it). Without Nav2 nothing consumes `/cmd_vel_presafety`, so publish to `/base_controller/cmd_vel`. The controller enforces no speed limits; teleop scales and Nav2 do. The native LiDAR plugin only loads inside ROS's MuJoCo, so the standalone tools use per-ray rangefinders and have no simulated ToF.
+`sim:=true` and the native ROS MuJoCo control host are unsupported on Jazzy. Use the standalone
+viewer, model builder and benchmark above. This branch's live control test covers STS mock mode;
+its MuJoCo tests validate standalone models and dynamics.
 
 ## Configuration
 
-With `namespace:=robot1` the helper nodes, sensor topics and the simulated `/robot1/emergency_stop` move under the namespace. `build_mujoco_models --frame-prefix robot1/` renames the lidar and ToF bodies, so the plugin publishes `robot1/laser_frame` and `robot1/tof_frame`.
+The retained ROS plugin configuration describes namespaced sensor topics and services, but that
+path is unsupported on Jazzy. Standalone tools use `hardware_config.py` to validate the selected
+profile, and `paths.py` resolves package assets without requiring a ROS installation.
 
 
 Geometry is expanded from `lekiwi_description/urdf/base.urdf.xacro`; the base and each sensor assembly come from their own `*.module.xacro` files. Rebuild `mjcf/lekiwi_base.xml` after changing URDF, physics or robot MJCF sources. Scene-only changes are loaded when a viewer or launch rebuilds its selected scene.
@@ -236,3 +218,8 @@ loading for these standalone tests:
 ```sh
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest test -q
 ```
+
+These are standalone model, geometry, dynamics and sensor-conversion checks. Live controller
+startup tests live in [`lekiwi_control/test/test_mock_control_launch.py`](../lekiwi_control/test/test_mock_control_launch.py).
+Keep ROS pytest plugins enabled when running the full workspace suite; the autoload override
+above applies only to standalone tests. See [Tests and lint](../README.md#tests-and-lint).

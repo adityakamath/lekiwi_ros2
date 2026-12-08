@@ -6,18 +6,19 @@ Watches one /joy button: while held, disables collision_monitor's FootprintAppro
 via rcl_interfaces/srv/SetParameters; on release, re-enables it. Momentary, not a toggle - it
 can't be left disabled by accident.
 
-Parameters:
+Parameters
+----------
     button          int     /joy button index to watch (default: 10 = R1)
     target_node     string  Node to call set_parameters on (default: /collision_monitor)
     parameter_name  string  Parameter to disable on press / re-enable on release
                             (default: FootprintApproach.enabled)
+
 """
 
+from rcl_interfaces.srv import SetParameters
 import rclpy
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-
-from rcl_interfaces.srv import SetParameters
 from sensor_msgs.msg import Joy
 
 
@@ -97,7 +98,11 @@ class CollisionToggleNode(Node):
 
 
 def main(args=None):
-    """Initialize rclpy, spin CollisionToggleNode, and shut down cleanly."""
+    """
+    Initialize ROS, spin the support nodes and shut down cleanly.
+
+    Initialize rclpy, spin CollisionToggleNode, and shut down cleanly.
+    """
     rclpy.init(args=args)
     node = CollisionToggleNode()
     try:

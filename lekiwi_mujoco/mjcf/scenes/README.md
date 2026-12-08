@@ -1,6 +1,6 @@
 # LeKiwi MuJoCo scenes
 
-Select a scene with `--scene <name>` in the standalone tools or `mujoco_scene:=<name>` with ROS. `flat` is the standard floor. Scenes change the environment only; robot assemblies come from [`hardware.yaml`](../../../lekiwi_bringup/config/hardware.yaml). Run the examples from `lekiwi_mujoco`; on Linux use `python3` in place of `mjpython`.
+Select a scene with `--scene <name>` in the standalone tools (the ROS simulation is unsupported on Jazzy). `flat` is the standard floor. Scenes change the environment only; robot assemblies come from [`hardware.yaml`](../../../lekiwi_bringup/config/hardware.yaml). Run the examples from `lekiwi_mujoco`; on Linux use `python3` in place of `mjpython`.
 
 ## Arena
 
@@ -25,7 +25,7 @@ mjpython -m lekiwi_mujoco.mujoco_preview --scene arena
 
 ## Home
 
-Use `--scene home` with the standalone viewer or `mujoco_scene:=home` with ROS.
+Use `--scene home` with the standalone viewer (the ROS simulation is unsupported on Jazzy).
 The 8 × 8 m apartment has a living room, kitchen and dining area, an enlarged bedroom, and
 a 2.8 × 2.8 m room in the northwest corner with glass partitions and a 1 m doorway.
 The glass partitions are translucent, solid collision geometry. Low cutaway walls expose the layout from above; doorways, table legs,

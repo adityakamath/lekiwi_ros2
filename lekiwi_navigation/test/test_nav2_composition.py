@@ -1,4 +1,9 @@
-"""use_composition must change how the Nav2 nodes run, never which nodes, parameters or remaps."""
+"""
+Check that composition preserves the Nav2 nodes and configuration.
+
+use_composition must change how the Nav2 nodes run, never which nodes, parameters or
+remaps.
+"""
 
 import importlib.util
 from pathlib import Path
@@ -44,24 +49,34 @@ def _name(value):
 def test_composed_components_match_the_process_nodes(monkeypatch):
     processes = [e for e in _entities(monkeypatch, False) if isinstance(e, Node)]
     composed = _entities(monkeypatch, True)
-    components = next(e for e in composed if isinstance(e, LoadComposableNodes)
-                      )._LoadComposableNodes__composable_node_descriptions
+    components = next(
+        e for e in composed if isinstance(e, LoadComposableNodes)
+    )._LoadComposableNodes__composable_node_descriptions
     by_name = {_name(d._ComposableNode__node_name): d for d in components}
-    nav2 = {_name(n._Node__node_name): n for n in processes
-            if _text(n._Node__package).startswith('nav2_')}
+    nav2 = {
+        _name(n._Node__node_name): n
+        for n in processes
+        if _text(n._Node__package).startswith('nav2_')
+    }
     assert set(by_name) == set(nav2)
     for name, node in nav2.items():
         component = by_name[name]
-        assert _text(component._ComposableNode__package).strip('()') == _text(node._Node__package).strip('()')
-        assert _text(list(component._ComposableNode__remappings or [])) == \
-            _text(list(node._Node__remappings or []))
+        assert _text(component._ComposableNode__package).strip('()') == _text(
+            node._Node__package
+        ).strip('()')
+        assert _text(list(component._ComposableNode__remappings or [])) == _text(
+            list(node._Node__remappings or [])
+        )
         assert len(component._ComposableNode__parameters) == len(node._Node__parameters)
 
 
 def test_plain_nodes_are_never_composed(monkeypatch):
     for composition in (False, True):
-        names = {_name(e._Node__node_name) for e in _entities(monkeypatch, composition)
-                 if isinstance(e, Node)}
+        names = {
+            _name(e._Node__node_name)
+            for e in _entities(monkeypatch, composition)
+            if isinstance(e, Node)
+        }
         assert PLAIN_NODES <= names
 
 
@@ -73,6 +88,9 @@ def test_composed_mode_has_one_container_and_no_nav2_processes(monkeypatch):
 
 
 def test_container_gets_the_params_file_for_the_nested_costmaps(monkeypatch):
-    container = next(e for e in _entities(monkeypatch, True) if isinstance(e, Node)
-                     and _text(e._Node__package) == 'rclcpp_components')
+    container = next(
+        e
+        for e in _entities(monkeypatch, True)
+        if isinstance(e, Node) and _text(e._Node__package) == 'rclcpp_components'
+    )
     assert container._Node__parameters, 'costmaps inside the container would run on defaults'

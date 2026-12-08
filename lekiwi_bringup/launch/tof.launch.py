@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Launch the SparkFun VL53L5CX ToF imager for LeKiwi.
+"""
+Launch the SparkFun VL53L5CX ToF imager for LeKiwi.
 
 Starts tof_imager_ros's lifecycle node with config/tof.yaml and takes it through configure and
-activate; its point cloud is published on tof/pointcloud in tof_frame."""
+activate; its point cloud is published on tof/pointcloud in tof_frame.
+"""
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, EmitEvent, OpaqueFunction, RegisterEventHandler
@@ -24,29 +26,44 @@ def launch_setup(context):
         name='tof_imager',
         namespace='',
         output='log',
-        parameters=[PathJoinSubstitution([FindPackageShare('lekiwi_bringup'), 'config', 'tof.yaml']),
-                    {'frame_id': f'{prefix}tof_frame'}],
+        parameters=[
+            PathJoinSubstitution([FindPackageShare('lekiwi_bringup'), 'config', 'tof.yaml']),
+            {'frame_id': f'{prefix}tof_frame'},
+        ],
         remappings=[('pointcloud', 'tof/pointcloud')],
     )
-    configure = EmitEvent(event=ChangeState(
-        lifecycle_node_matcher=matches_action(tof_node),
-        transition_id=Transition.TRANSITION_CONFIGURE,
-    ))
-    activate_when_configured = RegisterEventHandler(OnStateTransition(
-        target_lifecycle_node=tof_node,
-        goal_state='inactive',
-        entities=[EmitEvent(event=ChangeState(
+    configure = EmitEvent(
+        event=ChangeState(
             lifecycle_node_matcher=matches_action(tof_node),
-            transition_id=Transition.TRANSITION_ACTIVATE,
-        ))],
-    ))
+            transition_id=Transition.TRANSITION_CONFIGURE,
+        )
+    )
+    activate_when_configured = RegisterEventHandler(
+        OnStateTransition(
+            target_lifecycle_node=tof_node,
+            goal_state='inactive',
+            entities=[
+                EmitEvent(
+                    event=ChangeState(
+                        lifecycle_node_matcher=matches_action(tof_node),
+                        transition_id=Transition.TRANSITION_ACTIVATE,
+                    )
+                )
+            ],
+        )
+    )
     return [tof_node, configure, activate_when_configured]
 
 
 def generate_launch_description():
     """Launch the ToF imager, with its frame prefixed when a robot namespace is set."""
-    return LaunchDescription([
-        DeclareLaunchArgument('frame_prefix', default_value='',
-                              description='TF frame prefix, e.g. robot1/; set by lekiwi.launch.py.'),
-        OpaqueFunction(function=launch_setup),
-    ])
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument(
+                'frame_prefix',
+                default_value='',
+                description='TF frame prefix, e.g. robot1/; set by lekiwi.launch.py.',
+            ),
+            OpaqueFunction(function=launch_setup),
+        ]
+    )

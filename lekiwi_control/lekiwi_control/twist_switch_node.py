@@ -12,7 +12,8 @@ Service:
         false — activate default input  (initial state)
         true  — activate switched input
 
-Parameters:
+Parameters
+----------
     input_topic_default          str   Default input topic name  (default: /cmd_vel_teleop)
     input_topic_default.stamped  bool  True = TwistStamped, False = Twist  (default: true)
     input_topic_switched         str   Switched input topic name (default: /cmd_vel_smoothed)
@@ -20,16 +21,18 @@ Parameters:
     output_topic                 str   Output topic name  (default: /base_controller/cmd_vel)
     output_topic.stamped         bool  True = TwistStamped, False = Twist  (default: true)
     frame_id                     str   frame_id for stamped output  (default: base_link)
+
 """
 
+import math
+
+from geometry_msgs.msg import Twist, TwistStamped
 import rclpy
-from rclpy._rclpy_pybind11.service_introspection import ServiceIntrospectionState
 from rclpy.duration import Duration
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, LivelinessPolicy, QoSProfile, ReliabilityPolicy
-
-from geometry_msgs.msg import Twist, TwistStamped
+from rclpy.service_introspection import ServiceIntrospectionState
 from std_srvs.srv import SetBool
 
 # /twist_switch reflects ongoing mode state (teleop vs. Nav2), not a one-shot action - a
@@ -53,21 +56,21 @@ class TeleopSwitchNode(Node):
         """Declare parameters, wire up the publisher/subscribers, and create /twist_switch."""
         super().__init__('twist_switch_node')
 
-        self.declare_parameter('input_topic_default',          'cmd_vel_teleop')
-        self.declare_parameter('input_topic_default.stamped',  True)
-        self.declare_parameter('input_topic_switched',         'cmd_vel_smoothed')
+        self.declare_parameter('input_topic_default', 'cmd_vel_teleop')
+        self.declare_parameter('input_topic_default.stamped', True)
+        self.declare_parameter('input_topic_switched', 'cmd_vel_smoothed')
         self.declare_parameter('input_topic_switched.stamped', True)
-        self.declare_parameter('output_topic',                 'base_controller/cmd_vel')
-        self.declare_parameter('output_topic.stamped',         True)
-        self.declare_parameter('frame_id',                     'base_link')
+        self.declare_parameter('output_topic', 'base_controller/cmd_vel')
+        self.declare_parameter('output_topic.stamped', True)
+        self.declare_parameter('frame_id', 'base_link')
 
-        topic_default    = self.get_parameter('input_topic_default').value
-        default_stamped  = self.get_parameter('input_topic_default.stamped').value
-        topic_switched   = self.get_parameter('input_topic_switched').value
+        topic_default = self.get_parameter('input_topic_default').value
+        default_stamped = self.get_parameter('input_topic_default.stamped').value
+        topic_switched = self.get_parameter('input_topic_switched').value
         switched_stamped = self.get_parameter('input_topic_switched.stamped').value
-        topic_output     = self.get_parameter('output_topic').value
+        topic_output = self.get_parameter('output_topic').value
         self._output_stamped = self.get_parameter('output_topic.stamped').value
-        self._frame_id   = self.get_parameter('frame_id').value
+        self._frame_id = self.get_parameter('frame_id').value
 
         self._switched = False
 
@@ -78,31 +81,40 @@ class TeleopSwitchNode(Node):
 
         if default_stamped:
             self.create_subscription(
-                TwistStamped, topic_default,
+                TwistStamped,
+                topic_default,
                 lambda msg: self._handle(msg, switched=False, in_stamped=True),
-                10)
+                10,
+            )
         else:
             self.create_subscription(
-                Twist, topic_default,
+                Twist,
+                topic_default,
                 lambda msg: self._handle(msg, switched=False, in_stamped=False),
-                10)
+                10,
+            )
 
         if switched_stamped:
             self.create_subscription(
-                TwistStamped, topic_switched,
+                TwistStamped,
+                topic_switched,
                 lambda msg: self._handle(msg, switched=True, in_stamped=True),
-                10)
+                10,
+            )
         else:
             self.create_subscription(
-                Twist, topic_switched,
+                Twist,
+                topic_switched,
                 lambda msg: self._handle(msg, switched=True, in_stamped=False),
-                10)
+                10,
+            )
 
         self._srv = self.create_service(SetBool, 'twist_switch', self._switch_cb)
         # Lets a listener (e.g. the audio indicator node) observe every call's
         # request+response on /twist_switch/_service_event, regardless of caller.
         self._srv.configure_introspection(
-            self.get_clock(), STATE_SERVICE_QOS, ServiceIntrospectionState.CONTENTS)
+            self.get_clock(), STATE_SERVICE_QOS, ServiceIntrospectionState.CONTENTS
+        )
 
         self.get_logger().info(
             f'twist_switch_node ready\n'
@@ -115,6 +127,20 @@ class TeleopSwitchNode(Node):
     def _handle(self, msg, *, switched: bool, in_stamped: bool) -> None:
         """Forward msg to output only if it is from the currently active input."""
         if switched != self._switched:
+            return
+        twist = msg.twist if in_stamped else msg
+        components = (
+            twist.linear.x,
+            twist.linear.y,
+            twist.linear.z,
+            twist.angular.x,
+            twist.angular.y,
+            twist.angular.z,
+        )
+        if not all(math.isfinite(value) for value in components):
+            self.get_logger().warning(
+                'Ignoring non-finite velocity command', throttle_duration_sec=5.0
+            )
             return
         # _pub's message type and _convert's return type are both keyed off
         # self._output_stamped at runtime, so they always agree - the stub can't see that.
@@ -161,7 +187,11 @@ class TeleopSwitchNode(Node):
 
 
 def main(args=None):
-    """Initialize rclpy, spin TeleopSwitchNode, and shut down cleanly."""
+    """
+    Initialize ROS, spin the support nodes and shut down cleanly.
+
+    Initialize rclpy, spin TeleopSwitchNode, and shut down cleanly.
+    """
     rclpy.init(args=args)
     node = TeleopSwitchNode()
     try:

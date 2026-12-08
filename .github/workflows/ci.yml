@@ -45,6 +45,10 @@ jobs:
           apt-get update && apt-get install -y --no-install-recommends \
             python3-pip python3-pil python3-yaml git \
             ros-${{ matrix.ros_distro }}-ament-index-python \
+            ros-${{ matrix.ros_distro }}-ament-flake8 \
+            ros-${{ matrix.ros_distro }}-ament-pep257 \
+            ros-${{ matrix.ros_distro }}-ament-lint-cmake \
+            ros-${{ matrix.ros_distro }}-launch-testing-ament-cmake \
             ros-${{ matrix.ros_distro }}-cloudini-lib \
             ros-${{ matrix.ros_distro }}-cloudini-ros \
             ros-${{ matrix.ros_distro }}-controller-manager \
@@ -75,18 +79,24 @@ jobs:
           pip install --break-system-packages --ignore-installed -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt
 
       - name: colcon build
-        # --packages-ignore is required, not optional cleanup: lekiwi_bringup/lekiwi_control's
-        # package.xml declare ldlidar_ros2/sts_hardware_interface/bno055_hardware_interface/
-        # ina260_battery_monitor/tof_imager_ros as dependencies, and colcon discovers them on disk via their
-        # submodules even with --packages-select - then fails trying to source their (never-built)
-        # install output unless explicitly ignored. OrbbecSDK_ROS2 is ignored for the same reason.
+        # Build STS for mock-mode integration tests. Ignore the remaining device drivers
+        # so colcon does not source install prefixes for packages it has not built.
         run: |
           . /opt/ros/${{ matrix.ros_distro }}/setup.sh
           colcon build --packages-select \
             lekiwi_control lekiwi_navigation lekiwi_description lekiwi_mujoco lekiwi_bringup lekiwi_audio \
+            sts_hardware_interface \
             --packages-ignore \
               orbbec_camera orbbec_camera_msgs orbbec_description \
-              sts_hardware_interface bno055_hardware_interface ldlidar_ros2 ina260_battery_monitor tof_imager_ros mujoco_ros2_plugins
+              bno055_hardware_interface ldlidar_ros2 ina260_battery_monitor tof_imager_ros mujoco_ros2_plugins
+
+      - name: ROS Python style
+        run: |
+          . /opt/ros/${{ matrix.ros_distro }}/setup.sh
+          cd src/lekiwi_ros2
+          ament_flake8 lekiwi_*
+          ament_pep257 lekiwi_*
+          ament_lint_cmake lekiwi_*/CMakeLists.txt
 
       - name: pytest
         # Run launch wiring and model checks without starting hardware drivers.

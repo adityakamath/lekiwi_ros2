@@ -9,11 +9,10 @@ Navigation for LeKiwi: sensor fusion, mapping, localization, path planning and p
 | `launch/navigation.launch.py` | The entry point: forwards the shared arguments to the three launch files below, and starts the display-only 3D maps |
 | `launch/ekf.launch.py` | The EKF that publishes `odom -> base_footprint` and `/odometry/filtered` |
 | `launch/slam.launch.py` | slam_toolbox (mapping or localization), or a map server with AMCL |
-| `launch/nav2.launch.py` | The Nav2 nodes, the waypoint nodes and the zone-filter mask servers |
+| `launch/nav2.launch.py` | The Nav2 nodes, waypoint nodes and zone-filter mask servers; derives MPPI, behavior-server and velocity-smoother speed limits from `lekiwi_control/config/base_teleop.yaml` and applies them after the base parameters |
 | `config/robot_localization/` | EKF settings, one file per fusion mode |
 | `config/nav2/` | Nav2 (`nav2.yaml`), AMCL, slam_toolbox, map saver, waypoint recorder, Nav2 target and display-only octomap (`sensor_octomaps.yaml`) settings |
 | `lekiwi_navigation/` | `map_saver_node`, `waypoint_recorder_node` and `nav2_target_node` |
-| `lekiwi_navigation/util_velocity_limits.py` | Derives the Nav2 speed limits (MPPI, behavior server, velocity smoother) from the joystick axis scales in `lekiwi_control`'s `base_teleop.yaml`, so teleop and Nav2 share one set of numbers; `nav2.launch.py` applies them at launch |
 | `lekiwi_navigation/util_tf_on_demand.py` | `lookup_transform()`: one `map` <- `base_footprint` lookup through a short-lived TF listener, used by the map saver and waypoint recorder so idle nodes do not decode every `/tf` message (the EKF alone publishes at 30 Hz) |
 | `maps/` | Saved maps, one folder each (not committed) |
 
@@ -227,4 +226,9 @@ stateDiagram-v2
 pytest test -q
 ```
 
-The tests check the Nav2, EKF and SLAM configuration (including the speed limits against `lekiwi_control`), the launch arguments, and the nodes.
+The tests check Nav2, EKF and SLAM configuration, speed-limit derivation and parameter ordering in
+`launch/nav2.launch.py`, launch arguments, and navigation nodes and services. The speed-limit
+function lives in that launch file; the shared TF lookup remains in `util_tf_on_demand.py` because
+the map saver and waypoint recorder both use it. Keep the ROS `launch_testing` pytest plugin
+enabled for the service launch tests. See [Tests and lint](../README.md#tests-and-lint) for the
+workspace setup and checks.

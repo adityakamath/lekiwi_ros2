@@ -1,6 +1,7 @@
 # LeKiwi Bringup
 
-The top-level launch files for LeKiwi. One command starts the whole system (control, navigation, sensors, audio, and the Gemini 2 camera) on the real robot or in the MuJoCo simulation. This package owns `hardware.yaml`, sensor settings, point-cloud compression and the udev rules.
+The top-level launch files for LeKiwi start control, navigation, sensors and audio on the real robot. ROS MuJoCo simulation and the Gemini 2 driver are unsupported on this Jazzy
+branch; standalone simulation is available through [lekiwi_mujoco](../lekiwi_mujoco/README.md). This package owns `hardware.yaml`, sensor settings, point-cloud compression and the udev rules.
 
 ## Contents
 
@@ -37,10 +38,9 @@ Install `udev/99-lekiwi.rules` once per robot (command in the [repository README
 ## Running
 
 ```bash
-ros2 launch lekiwi_bringup lekiwi.launch.py                                       # base with tray and Gemini 2
-ros2 launch lekiwi_bringup lekiwi.launch.py mission:=map                          # SLAM mapping
-ros2 launch lekiwi_bringup lekiwi.launch.py mission:=amcl map_name:=livingroom1   # localize on a saved map
-ros2 launch lekiwi_bringup lekiwi.launch.py sim:=true mujoco_scene:=home         # MuJoCo simulation
+ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false                                       # base with tray and Gemini 2
+ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false mission:=map                          # SLAM mapping
+ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false mission:=amcl map_name:=livingroom1   # localize on a saved map
 ros2 launch lekiwi_bringup laser.launch.py                                        # LiDAR alone
 ros2 launch lekiwi_bringup tof.launch.py                                          # ToF imager alone
 ```
@@ -52,13 +52,13 @@ The main arguments are in the [repository README](../README.md#launch-arguments)
 | Argument | Default | Meaning |
 |----------|---------|---------|
 | `hardware_config` | `config/hardware.yaml` in this package | Hardware composition profile, forwarded to control and model generation |
-| `enable_camera` | `true` | Real or simulated camera publishing on/off; camera geometry remains selected |
+| `enable_camera` | `true` | Set `false` on Jazzy; the Gemini 2 driver is unsupported. Camera geometry remains selected |
 | `pointcloud` | `false` | One colored cloud in hardware or simulation; the real driver also starts Cloudini compression. Off by default |
 | `depth_costmap` | `false` | Build a 3D octomap from the depth camera cloud, for display (`/depth_costmap/occupied_cells_vis_array`). Starts only when `depth_costmap:=true` and `pointcloud:=true` with the camera. Nav2 does not use it |
 | `ceiling_costmap` | `false` | Build a 3D octomap from the ToF imager, for display (`/ceiling_costmap/occupied_cells_vis_array`). Starts only when `ceiling_costmap:=true` and the ToF is enabled (`vl53l5cx: true`, the default); its subscription keeps the sensor ranging. Nav2 does not use it |
 | `sts_serial_port`, `use_mock` | `""` | Servo serial port and mock mode; empty uses `lekiwi_control`'s `urdf_config.yaml` |
-| `mujoco_model` | `""` | `sim` only: a pre-built MJCF; empty generates one at launch |
-| `use_sim_time` | `false` | Use `/clock`; forced on with `sim:=true` |
+| `mujoco_model` | `""` | Retained simulation option; the native ROS MuJoCo path is unsupported on Jazzy |
+| `use_sim_time` | `false` | Use `/clock`; the built-in ROS MuJoCo path is unsupported on Jazzy |
 | `namespace` | `""` | Put the whole robot under `/<namespace>/` with `<namespace>/`-prefixed TF frames; only `lekiwi.launch.py` takes it (see the [repository README](../README.md#running-with-a-namespace)) |
 
 ## Configuration
@@ -80,24 +80,23 @@ The rest of the system is configured in the packages that own it; see their READ
 
 ```mermaid
 flowchart TD
-    L["lekiwi.launch.py<br/>reads hardware.yaml"] --> C["lekiwi_control<br/>control and teleop<br/>(MuJoCo model with sim:=true)"]
+    L["lekiwi.launch.py<br/>reads hardware.yaml"] --> C["lekiwi_control<br/>control and teleop"]
     L --> Q{"lidar?"}
     Q -- "true" --> N["lekiwi_navigation<br/>EKF, SLAM or AMCL, Nav2,<br/>waypoint patrol, target tracker"]
     Q -- "false" --> E["EKF only"]
     L -->|"diagnostics:=true"| D["diagnostic aggregator"]
-    L --> SQ{"sim:=true?"}
-    SQ -- "yes" --> S["nothing more: the sensors come from<br/>MuJoCo plugins, and there is no LiDAR driver,<br/>ToF imager, audio, battery monitor or camera driver"]
-    SQ -- "no: real hardware" --> R(("real robot"))
+    L --> R(("real robot"))
     R -->|"lidar: true"| LD["laser.launch.py<br/>LD06 LiDAR"]
     R -->|"vl53l5cx: true<br/>after 20 s"| T["tof.launch.py<br/>ToF imager"]
     R -->|"respeaker: true"| A["lekiwi_audio"]
     R -->|"battery_monitor: true"| B["ina260_battery_monitor<br/>(battery_nodes, one process)"]
-    R -->|"gemini2: true<br/>streaming follows enable_camera"| G["gemini2.launch.py<br/>Gemini 2 driver"]
 ```
 
 The battery nodes only publish what the `ina260-battery-monitor` systemd service measured (see that package's README); without the service `/battery_state` stays silent. The ToF imager waits 20 s because its start-up stalls the shared I2C bus until the controllers are active.
 
-In simulation, control, the selected navigation path and optional diagnostics run. Enabled simulated sensors come from MuJoCo plugins; real sensor drivers, audio and the battery monitor are skipped. `sim:=true` also forces simulation time and mock hardware. The launch file turns off the controller's own `odom -> base_footprint`; the EKF publishes it.
+The native ROS simulation is unsupported on Jazzy. For normal bringup, the launch file turns off
+the controller's own `odom -> base_footprint`; the EKF publishes it. A controller spawner failure
+shuts down the launch stack.
 
 ## Gemini 2 driver (real robot only)
 
@@ -105,7 +104,7 @@ The Gemini 2 driver is not covered on this branch. Launch with `enable_camera:=f
 
 ## ToF imager
 
-The SparkFun VL53L5CX (8×8 zones, 45° field of view) faces up from the rear plate. `tof.launch.py` runs [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) as a lifecycle node with `config/tof.yaml`, configures it and activates it once configured. The 8×8 point cloud is `tof/pointcloud` (`sensor_msgs/PointCloud2`, ranging at the 10 Hz set in `config/tof.yaml`) in `tof_frame`: +z along the sensor's boresight (up), +x to the robot's right and +y forward. The frame's yaw is set in the URDF (see the [description README](../lekiwi_description/README.md#tof-imager)). In simulation the same topic comes from the MuJoCo model (see [`lekiwi_mujoco`](../lekiwi_mujoco/README.md#tof-imager)); the same `vl53l5cx` hardware setting selects it there.
+The SparkFun VL53L5CX (8×8 zones, 45° field of view) faces up from the rear plate. `tof.launch.py` runs [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) as a lifecycle node with `config/tof.yaml`, configures it and activates it once configured. The 8×8 point cloud is `tof/pointcloud` (`sensor_msgs/PointCloud2`, ranging at the 10 Hz set in `config/tof.yaml`) in `tof_frame`: +z along the sensor's boresight (up), +x to the robot's right and +y forward. The frame's yaw is set in the URDF (see the [description README](../lekiwi_description/README.md#tof-imager)). The ROS simulation is unsupported on Jazzy; these instructions describe the physical sensor.
 
 Real robot only, once per robot: enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses (`pip3 install --break-system-packages ./modules/tof_imager_ros/vl53l5cx_python`; the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use) has the I2C steps). If the node exits at start, `ros2 launch` shows why: `No module named 'vl53l5cx'` means the library is missing from that Python, and `Sensor not alive` means wiring or the I2C address. Check it with:
 
@@ -136,7 +135,7 @@ Per-robot operating-system settings (not part of the repository) used on the ref
 `gemini2: false` in `hardware.yaml` removes the camera, mount and processing.
 `enable_camera:=false` keeps the fitted camera geometry but skips streaming.
 The real wrapper requests 640×360 color and 640×400 depth, with color at 15 FPS and depth at 5 FPS, all from `config/gemini2.yaml`;
-simulation uses the plugin YAML rate (5 Hz).
+the retained simulation plugin YAML has a 5 Hz rate, but ROS simulation is unsupported on Jazzy.
 `config/gemini2.yaml` also sets `depth_registration` (on: depth is aligned to color; off: depth keeps its own size), `enable_noise_removal_filter`, `enable_frame_sync`, `enable_ldp`, `enable_imu` and `laser_energy_level` (IR projector power, -1 = device default); all are required. `pointcloud:=true` needs `depth_registration: true` and the launch stops with an error otherwise.
 
 The Gemini 2 also has an accelerometer and gyroscope, off by default. Set `enable_imu: true` in `config/gemini2.yaml` and relaunch to get raw samples (`sensor_msgs/Imu`, no orientation) on `/gemini2/gyro_accel/sample`, in `gemini2_accel_gyro_optical_frame`.
@@ -176,7 +175,13 @@ Look for `orbbec_camera`, `slam_toolbox`, `nav2_container` (all the Nav2 nodes w
 pytest test -q
 ```
 
-The tests check launch arguments, hardware-profile forwarding, the LiDAR, IMU and battery switches, navigation and real battery startup, camera processing and explicit LiDAR filter paths without starting hardware drivers.
+The tests inspect launch arguments, profile forwarding, namespaces, LiDAR/IMU/battery selection,
+navigation and battery startup wiring, camera processing and explicit LiDAR filter paths without
+starting physical drivers. `test/launch_snapshot.py` is test support only and uses the public ROS
+parameter-file API. Boolean launch options use ROS launch conditions (`true`/`false` or `1`/`0`);
+invalid values fail during launch setup. See [Tests and lint](../README.md#tests-and-lint) for the
+workspace setup and lint commands, and [control tests](../lekiwi_control/README.md#tests) for live
+mock/simulator startup coverage.
 
 Configure robot composition only in
 [`config/hardware.yaml`](config/hardware.yaml).

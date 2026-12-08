@@ -2,7 +2,8 @@
 """
 Launch LD06 laser scanner for LeKiwi robot.
 
-Starts ldlidar_ros2_node with configuration from laser.yaml. The optional custom_filter argument selects an explicit scan filter.
+Starts ldlidar_ros2_node with configuration from laser.yaml. The optional custom_filter
+argument selects an explicit scan filter.
 """
 
 import os
@@ -26,7 +27,7 @@ def launch_setup(context):
         if not os.path.exists(filter_config_file):
             raise RuntimeError(
                 f"[laser.launch.py] custom_filter '{custom_filter_name}' not found: "
-                f"expected {filter_config_file}."
+                f'expected {filter_config_file}.'
             )
     prefix = LaunchConfiguration('frame_prefix').perform(context)
     laser_params = [config_file, {'frame_id': f'{prefix}laser_frame'}]
@@ -57,15 +58,20 @@ def launch_setup(context):
     )
     return [laser_node, filter_node]
 
+
 def generate_launch_description():
     """Declare custom_filter and launch the laser stack via launch_setup."""
     declared_arguments = [
-        DeclareLaunchArgument('frame_prefix', default_value='',
-                              description='TF frame prefix, e.g. robot1/; set by lekiwi.launch.py.'),
+        DeclareLaunchArgument(
+            'frame_prefix',
+            default_value='',
+            description='TF frame prefix, e.g. robot1/; set by lekiwi.launch.py.',
+        ),
         DeclareLaunchArgument(
             'custom_filter',
             default_value='',
-            description='(Optional) Override filter config path relative to lekiwi_bringup/config/.',
+            description='(Optional) Override filter config path relative to '
+            'lekiwi_bringup/config/.',
         ),
     ]
     return LaunchDescription(declared_arguments + [OpaqueFunction(function=launch_setup)])

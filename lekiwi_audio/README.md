@@ -81,7 +81,10 @@ The node listens to each service's introspection topic (`<service>/_service_even
 pytest test -q
 ```
 
-The tests stub out the voice model, but they still import the packages in `requirements-build.txt`, so install those first.
+Run these tests in a sourced ROS workspace. They stub out the voice model and audio playback,
+but still import the packages in `requirements-build.txt`, so install those first. They check
+phrase lookup, event watchers, rendering and pruning; they do not exercise a physical speaker.
+See [Tests and lint](../README.md#tests-and-lint) for the shared environment and style checks.
 
 The navigation-goal announcement confirms the submission request, not Nav2 acceptance.
 The existing Nav2 action-status watcher announces goal reached, failed, or canceled.

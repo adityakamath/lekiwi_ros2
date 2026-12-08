@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Unit tests for render_phrases.py's build-time rendering/pruning.
+"""
+Unit tests for render_phrases.py's build-time rendering/pruning.
 
-Stubs lekiwi_audio.tts.Synthesizer so these run without the real Kokoro model
-files (116 MB, downloaded on first use) or onnxruntime inference.
+Stubs lekiwi_audio.tts.Synthesizer so these run without the real Kokoro model files (116 MB,
+downloaded on first use) or onnxruntime inference.
 """
 
 import os
-import tempfile
 from pathlib import Path
+import tempfile
 
-import yaml
 from lekiwi_audio import render_phrases
+import yaml
 
 
 class _FakeSynthesizer:
@@ -28,9 +29,9 @@ class _FakeSynthesizer:
 
 def _write_phrases_yaml(tmp_path, phrases):
     """Write a minimal phrases.yaml with one service/state/outcome per phrase."""
-    data = {'services': {
-        f'/svc{i}': {'true': {'success': phrase}} for i, phrase in enumerate(phrases)
-    }}
+    data = {
+        'services': {f'/svc{i}': {'true': {'success': phrase}} for i, phrase in enumerate(phrases)}
+    }
     path = tmp_path / 'phrases.yaml'
     path.write_text(yaml.dump(data))
     return path
@@ -63,14 +64,16 @@ class TestRenderMissing:
         assert expected_wav.exists(), 'rendered phrase should land in sounds_dir'
         assert created, 'synthesize() should have been called via a tempfile'
         for temp_path in created:
-            assert not Path(temp_path).exists(), \
-                f'temp file {temp_path} was not cleaned up after rendering'
+            assert not Path(
+                temp_path
+            ).exists(), f'temp file {temp_path} was not cleaned up after rendering'
 
     def test_skips_rendering_when_already_present(self, tmp_path, monkeypatch):
         calls = []
         monkeypatch.setattr(render_phrases, '_ensure_voice_files', lambda voices_dir: None)
 
         class _CountingSynthesizer(_FakeSynthesizer):
+
             def synthesize(self, text):
                 calls.append(text)
                 return super().synthesize(text)

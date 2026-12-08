@@ -1,6 +1,6 @@
 import contextlib
-import sys
 from glob import glob
+import sys
 
 from lekiwi_audio.render_phrases import render_missing
 from setuptools import find_packages, setup
@@ -32,7 +32,6 @@ setup(
     description='Spoken status announcements (e-stop, mode switching, waypoints) for LeKiwi robot',
     license='Apache-2.0',
     extras_require={'test': ['pytest']},
-    tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'indicator_node = lekiwi_audio.indicator_node:main',

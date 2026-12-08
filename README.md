@@ -146,7 +146,7 @@ Requires ROS 2 Jazzy (`ros2_control`, Nav2, slam_toolbox, robot_localization, la
 ```bash
 source /opt/ros/$ROS_DISTRO/setup.bash
 cd ~/ros2_ws/src
-git clone https://github.com/adityakamath/lekiwi_ros2.git
+git clone --branch jazzy https://github.com/adityakamath/lekiwi_ros2.git
 cd lekiwi_ros2
 git submodule update --init modules/sts_hardware_interface modules/bno055_hardware_interface \
   modules/ldlidar_ros2 modules/ina260_battery_monitor
@@ -183,10 +183,10 @@ ros2 service call /emergency_stop std_srvs/srv/SetBool "{data: true}"   # stop a
 On the real robot, install the udev rules above, check the wiring and ports in the [`lekiwi_control` configuration](lekiwi_control/README.md#configuration), and keep the emergency-stop button (**B**) within reach.
 
 ```bash
-ros2 launch lekiwi_bringup lekiwi.launch.py                                   # real robot: base with tray and Gemini 2
+ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false                                   # real robot: base with tray and Gemini 2
 ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false              # same, without the camera driver
-ros2 launch lekiwi_bringup lekiwi.launch.py mission:=map                      # SLAM mapping
-ros2 launch lekiwi_bringup lekiwi.launch.py mission:=amcl map_name:=livingroom1   # localize on a saved map
+ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false mission:=map                      # SLAM mapping
+ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false mission:=amcl map_name:=livingroom1   # localize on a saved map
 ```
 
 ### Launch arguments
@@ -201,7 +201,7 @@ The most common arguments for `lekiwi.launch.py` (`--show-arguments` lists them 
 | `wp_loops` | `0` | Waypoint patrol passes per start: `0` loops forever, `N>0` runs `N` passes |
 | `use_composition` | `true` | Load the Nav2 nodes into one container (`nav2_container`) instead of one process each (`false` runs them separately); same node names, parameters and remappings |
 | `fusion_mode` | `base` | Wheel odometry plus IMU; runtime debugging alternatives: `imu`, `odom` |
-| `sim` | `false` | Run in MuJoCo instead of on hardware |
+| `sim` | `false` | Retained launch option; ROS MuJoCo simulation is unsupported on Jazzy |
 | `mujoco_scene` | `flat` | `sim` only: `flat`, `arena`, `home` (furnished apartment with pushable props), `maze`, `none` or a scene file |
 | `mujoco_gui` | `false` | `sim` only: show the MuJoCo viewer (headless otherwise, no display or GPU needed) |
 | `diagnostics` | `false` | Launch the motor and IMU diagnostics nodes |
@@ -215,7 +215,7 @@ Camera arguments: `enable_camera:=false` skips the real or simulated camera, `po
 ### Running with a namespace
 
 ```bash
-ros2 launch lekiwi_bringup lekiwi.launch.py namespace:=robot1
+ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false namespace:=robot1
 ```
 
 Every node, topic, service and action moves under `/robot1/` (`/robot1/cmd_vel_teleop`, `/robot1/emergency_stop`, `/robot1/scan`, ...) and every TF frame gets a `robot1/` prefix (`robot1/odom`, `robot1/base_footprint`, `robot1/map`, ...). All robots share the one global `/tf`, so units on the same network no longer collide. Leave `namespace` empty (the default) and nothing changes: same names, same frames.
@@ -253,7 +253,7 @@ The ROS simulation (`sim:=true`) is not supported on this branch. The standalone
 | Change the launch or add a launch argument | `lekiwi_bringup/launch/lekiwi.launch.py` (forwards to `lekiwi_control/launch/control.launch.py` and `lekiwi_navigation/launch/navigation.launch.py`) |
 | Change the robot model | `lekiwi_description/urdf/` (`base.urdf.xacro`, `base.module.xacro`, the per-sensor `*.module.xacro` files, `base.common.xacro`) |
 | Move or re-orient a sensor (LiDAR, IMU, microphones, ToF imager, camera) | the offsets in `lekiwi_description/urdf/base.common.xacro`, then regenerate (below) |
-| Change joystick buttons or speed limits | `lekiwi_control/config/base_teleop.yaml` |
+| Change joystick buttons or speed limits | `lekiwi_control/config/base_teleop.yaml`; `lekiwi_navigation/launch/nav2.launch.py` derives the Nav2 overrides from it |
 
 After editing the URDF, regenerate the pre-built files:
 
@@ -262,12 +262,44 @@ python3 lekiwi_description/test/test_urdf_xacro.py --write       # urdf/base.urd
 cd lekiwi_mujoco && python3 -m lekiwi_mujoco.build_mujoco_models  # MuJoCo models
 ```
 
-Run the tests from a built and sourced workspace, from the workspace root, after `pip install -r src/lekiwi_ros2/requirements-dev.txt` (lint with `ruff check .`), `pip install -r src/lekiwi_ros2/lekiwi_mujoco/requirements.txt` and `pip install -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt`:
+### Tests and lint
+
+Build and source the workspace, then install the test dependencies into the Python environment
+used by ROS and colcon:
 
 ```bash
-pytest src/lekiwi_ros2/{lekiwi_control,lekiwi_navigation,lekiwi_description,lekiwi_mujoco,lekiwi_audio}/test \
-  src/lekiwi_ros2/lekiwi_bringup/test
+# From the workspace root
+python3 -m pip install -r src/lekiwi_ros2/requirements-dev.txt
+python3 -m pip install -r src/lekiwi_ros2/lekiwi_mujoco/requirements.txt
+python3 -m pip install -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt
+pytest src/lekiwi_ros2/lekiwi_*/test -q
 ```
+
+Keep the ROS `launch_testing` pytest plugin enabled for the full suite. Build the pinned
+`sts_hardware_interface` submodule too: mock mode uses that driver, rather than a separate mock
+hardware plugin. The control launch test starts the STS driver in mock mode, with physical sensors, camera, diagnostics and the joystick device disabled. ROS MuJoCo simulation and the Gemini 2 driver remain unsupported on Jazzy; standalone MuJoCo model and dynamics tests still run.
+
+The tests also cover launch wiring, profiles, namespaces, controller startup failure, invalid
+velocity commands, navigation services, generated URDF/MJCF consistency and standalone dynamics.
+They do not validate physical devices. Missing optional driver packages may skip their specific
+checks; review the reported skips.
+
+From the repository root, run the Python and ROS style checks (the ROS tools come from the matching
+distro's `ament_flake8`, `ament_pep257` and `ament_lint_cmake` packages):
+
+```bash
+ruff check .
+ament_flake8 lekiwi_*
+ament_pep257 lekiwi_*
+ament_lint_cmake lekiwi_*/CMakeLists.txt
+```
+
+Ruff excludes the `modules/` submodules, which keep their own lint policies. ROS lint owns import
+ordering and class-body spacing. Install `requirements-dev.txt` before linting so local flake8
+loads `flake8-class-newline` and checks `CNL100`, as CI does. Use `ruff check` for linting;
+`ruff format` removes the blank line before a class's first method and conflicts with this ROS
+check. Preserve those blank lines when editing. CI runs the suite and ROS style checks in this branch's matching ROS distro; see
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) for its build and dependency setup.
 
 ## License
 

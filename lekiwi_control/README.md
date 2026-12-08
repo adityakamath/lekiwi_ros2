@@ -1,6 +1,7 @@
 # LeKiwi Control
 
-The `ros2_control` setup for LeKiwi: the wheel and IMU controllers, joystick teleop, the small nodes that make the joystick buttons and Nav2 share the drive safely, and the launch files that bring it all up on real hardware or in the MuJoCo simulation.
+The `ros2_control` setup for LeKiwi: the wheel and IMU controllers, joystick teleop, the small nodes that make the joystick buttons and Nav2 share the drive safely, and the launch files for real hardware and STS mock mode. The native ROS MuJoCo simulation is
+unsupported on this branch; standalone simulation is documented in [lekiwi_mujoco](../lekiwi_mujoco/README.md).
 
 ## Contents
 
@@ -19,14 +20,13 @@ The `ros2_control` setup for LeKiwi: the wheel and IMU controllers, joystick tel
 
 - ROS 2 Jazzy with `ros2_control`, `ros2_controllers` (`omni_wheel_drive_controller`, `joint_state_broadcaster`, `imu_sensor_broadcaster`), `joy` and `joy_teleop`.
 - The hardware interfaces [`sts_hardware_interface`](https://github.com/adityakamath/sts_hardware_interface) and [`bno055_hardware_interface`](https://github.com/adityakamath/bno055_hardware_interface), from `modules/`.
-- For `ros2_control_hardware_type:=mujoco`: `lekiwi_mujoco` and the [simulation packages](../lekiwi_mujoco/README.md#requirements).
+- ROS MuJoCo simulation is unsupported on Jazzy. Use the [standalone tools](../lekiwi_mujoco/README.md#running) for simulation.
 
 ## Running
 
 ```bash
 ros2 launch lekiwi_control control.launch.py                                   # base with tray and Gemini 2, real hardware
-ros2 launch lekiwi_control control.launch.py use_mock:=true                    # no hardware, simulated motors
-ros2 launch lekiwi_control control.launch.py ros2_control_hardware_type:=mujoco   # MuJoCo (normally started through lekiwi_bringup with sim:=true)
+ros2 launch lekiwi_control control.launch.py use_mock:=true                    # mock wheel motors; sensors still follow hardware.yaml
 ros2 launch lekiwi_control teleop.launch.py                                    # joystick teleop alone
 ```
 
@@ -44,7 +44,7 @@ ros2 launch lekiwi_control teleop.launch.py                                    #
 | `diagnostics` | `false` | Also start the motor and IMU diagnostics nodes |
 | `enable_odom_tf` | `true` | Publish `odom -> base_footprint` from wheel odometry |
 | `joy` | `false` | Start `joy_node` on this device |
-| `use_sim_time` | `false` | Use `/clock` instead of system time |
+| `use_sim_time` | `true` for `mujoco`, otherwise `false` | Use `/clock` instead of system time; may be overridden explicitly |
 | `ros2_control_hardware_type` | `real` | `real` or `mujoco` |
 | `mujoco_scene`, `mujoco_model`, `mujoco_headless` | `flat`, `""`, `false` | `mujoco` only: scene (`flat`, `arena`, `home`, `maze`, `none` or a file), a pre-built MJCF (empty generates one at launch), and whether to skip the viewer |
 
@@ -67,7 +67,11 @@ run the joystick publisher externally.
 
 **`gemini2_imu_broadcaster.yaml`** configures the simulation-only camera IMU broadcaster. It reads sensor interfaces supplied by `mujoco_ros2_control`, separately from the base BNO055 broadcaster. With streaming enabled, it publishes `/gemini2/gyro_accel/sample`.
 
-**Start-up.** `control.launch.py` starts the controllers one after another, each when the previous spawner has finished (concurrent loads race in the controller manager):
+**Start-up.** `control.launch.py` registers the startup handlers before starting the control host.
+Controllers start one after another, each only when the previous spawner exits successfully
+(concurrent loads race in the controller manager). Any spawner failure shuts down the launch
+stack, including a parent launch that included `control.launch.py`, even if the final spawner
+fails. Exits during an already requested shutdown do not start more controllers:
 
 ```mermaid
 flowchart LR
@@ -78,7 +82,9 @@ flowchart LR
     G --> SI["state_interfaces_broadcaster<br/>real hardware with diagnostics:=true"]
 ```
 
-With `diagnostics:=true` on real hardware, the motor diagnostics node (and the IMU one with `imu: true`) start 3 s after `control.launch.py` starts.
+With `diagnostics:=true` on the real-hardware path, motor diagnostics (and IMU diagnostics with
+`imu: true`) start alongside the control stack, without a fixed delay. Their data arrives as the
+hardware and broadcasters become available.
 
 **`control.yaml`** sets the controller manager and the `OmniWheelDriveController`: three wheels at 60°, 180° and 300°, robot radius and wheel radius. The MuJoCo model reads its wheel geometry from here too. The controller enforces no speed limits.
 
@@ -90,7 +96,7 @@ Velocity commands take one path: `joy_teleop` publishes on `/cmd_vel_teleop`, Na
 
 | Node | What it does |
 |------|--------------|
-| `twist_switch_node` | Selects between teleop and Nav2 commands through the `/twist_switch` service |
+| `twist_switch_node` | Selects teleop or Nav2 through `/twist_switch`; rejects commands containing NaN or infinity in any linear or angular component before forwarding |
 | `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch` and `/waypoint_follow` flip on each press, and stay in sync when the services are called from elsewhere. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/_service_event` replays it) |
 | `collision_toggle_node` | While the R1 button is held, disables the collision monitor's predictive stop; releasing it re-enables it |
 
@@ -115,13 +121,21 @@ flowchart LR
     CT -->|"FootprintApproach.enabled = false<br/>back to true on release"| CMON["collision_monitor"]
 ```
 
-In `mujoco` mode the launch file uses `mujoco_ros2_control`'s own control node, which runs the simulation in the same process, generates the model with `lekiwi_mujoco` and adds the simulated LiDAR filter, the ToF cloud rotation, the camera helpers and the ground-truth pose. See the [`lekiwi_mujoco` README](../lekiwi_mujoco/README.md).
+The MuJoCo launch options remain in the source, but the native ROS simulation is unsupported on
+Jazzy. Use the [standalone MuJoCo tools](../lekiwi_mujoco/README.md#running).
 
 ## Tests
 
 ```bash
 pytest test -q
 ```
+
+`test/test_mock_control_launch.py` launches the actual control stack with STS mock mode (the native ROS MuJoCo path is unsupported on Jazzy).
+It disables physical sensors and checks active controllers and wheel joint feedback. Other tests
+cover profile forwarding, simulation-clock defaults, spawner success/failure and nonfinite velocity
+commands. Mock wheel mode alone does not disable physical sensors: their selection still comes
+from the hardware profile. See [Tests and lint](../README.md#tests-and-lint) for the required build,
+ROS pytest plugin and lint commands.
 
 Configure robot composition only in
 [`lekiwi_bringup/config/hardware.yaml`](../lekiwi_bringup/config/hardware.yaml).
