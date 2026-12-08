@@ -1,4 +1,5 @@
 """Locate data in a checkout or installed prefix without importing ROS."""
+
 import os
 from pathlib import Path
 import sys
@@ -19,4 +20,6 @@ def package_share(name):
     for path in candidates:
         if (path / 'package.xml').is_file():
             return path.resolve()
-    raise FileNotFoundError(f'Cannot locate {name}; set {name.upper()}_SHARE to its source/share directory')
+    raise FileNotFoundError(
+        f'Cannot locate {name}; set {name.upper()}_SHARE to its source/share directory'
+    )

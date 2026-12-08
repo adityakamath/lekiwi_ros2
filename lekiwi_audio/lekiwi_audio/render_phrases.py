@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build-time tool: keep sounds/ in sync with config/phrases.yaml.
+"""
+Build-time tool: keep sounds/ in sync with config/phrases.yaml.
 
 Renders every new/changed phrase to a WAV under sounds/ via Kokoro (tts.Synthesizer) and prunes
 orphaned files, so a colcon build always matches the current config. Called automatically from
@@ -11,13 +12,15 @@ needed - indicator_node.py recomputes the same hash at runtime to find the match
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 import sys
 import urllib.request
-from pathlib import Path
 
 import yaml
 
-_KOKORO_RELEASE_URL = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0'
+_KOKORO_RELEASE_URL = (
+    'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0'
+)
 _KOKORO_VOICE_FILES = ('kokoro-v1.0.int8.onnx', 'voices-v1.0.bin')
 
 
@@ -27,7 +30,11 @@ def phrase_filename(phrase: str) -> str:
 
 
 def _ensure_voice_files(voices_dir: Path) -> None:
-    """Download the Kokoro model files from their upstream GitHub release if not already cached.
+    """
+    Download missing Kokoro model files from the upstream release.
+
+    Download the Kokoro model files from their upstream GitHub release if not already
+    cached.
 
     Not committed to this repo (116 MB combined) - fetched here instead, only when a phrase
     actually needs rendering and no local copy exists yet.
@@ -80,7 +87,12 @@ def _prune_orphans(phrases: set[str], sounds_dir: Path) -> None:
 
 
 def render_missing(phrases_path: Path | None = None, sounds_dir: Path | None = None) -> None:
-    """Render any phrase in phrases.yaml that doesn't already have a WAV, then prune orphans."""
+    """
+    Render missing phrases and prune obsolete audio files.
+
+    Render any phrase in phrases.yaml that doesn't already have a WAV, then prune
+    orphans.
+    """
     here = Path(__file__).resolve().parent.parent  # lekiwi_audio/ package root
     phrases_path = phrases_path or here / 'config' / 'phrases.yaml'
     sounds_dir = sounds_dir or here / 'sounds'

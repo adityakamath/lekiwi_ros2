@@ -1,4 +1,5 @@
 """LeKiwi parameter ownership and URDF-to-MjSpec physical conversion."""
+
 from types import SimpleNamespace
 
 import mujoco
@@ -10,7 +11,9 @@ WHEELS = ('left', 'back', 'right')
 def positive(value, name, allow_zero=False):
     value = float(value)
     if not np.isfinite(value) or value < 0 or (value == 0 and not allow_zero):
-        raise ValueError(f'{name} must be finite and {"nonnegative" if allow_zero else "positive"}')
+        raise ValueError(
+            f'{name} must be finite and {"nonnegative" if allow_zero else "positive"}'
+        )
     return value
 
 
@@ -30,7 +33,11 @@ def set_inertia(body, mass, center, inertia):
     """Explicit principal inertia; reject invalid sources instead of silently repairing."""
     positive(mass, f'{body.name} mass')
     values, axes = np.linalg.eigh(inertia)
-    if not np.isfinite(values).all() or values.min() <= 0 or values.max() > values.sum() - values.max() + 1e-12:
+    if (
+        not np.isfinite(values).all()
+        or values.min() <= 0
+        or values.max() > values.sum() - values.max() + 1e-12
+    ):
         raise ValueError(f'Nonphysical inertia for {body.name}; check URDF and roller allocation')
     if np.linalg.det(axes) < 0:
         axes[:, 0] *= -1
@@ -48,8 +55,17 @@ def sync_robot_parameters(spec, urdf, geometry, simulation, set_origin):
     if not np.isfinite(offset):
         raise ValueError('wheel_offset must be finite')
     # All represented base joints follow the expanded URDF.
-    base_joints = ['lekiwi_mount_joint', 'laser_joint', 'laser_frame_joint',
-                   'imu_joint', 'imu_frame_joint', 'mic_joint', 'tray_joint', 'tof_joint', 'tof_frame_joint'] + [p + '_wheel_joint' for p in WHEELS]
+    base_joints = [
+        'lekiwi_mount_joint',
+        'laser_joint',
+        'laser_frame_joint',
+        'imu_joint',
+        'imu_frame_joint',
+        'mic_joint',
+        'tray_joint',
+        'tof_joint',
+        'tof_frame_joint',
+    ] + [p + '_wheel_joint' for p in WHEELS]
     for name in base_joints:
         joint = urdf.find(f"joint[@name='{name}']")
         if joint is None:
@@ -66,7 +82,9 @@ def sync_robot_parameters(spec, urdf, geometry, simulation, set_origin):
     # Fail rather than silently accept an independently edited URDF wheel layout.
     for i, prefix in enumerate(WHEELS):
         position = spec.body(prefix + '_wheel_link').pos
-        expected = base_radius * np.array([np.cos(offset + i*2*np.pi/3), np.sin(offset + i*2*np.pi/3)])
+        expected = base_radius * np.array(
+            [np.cos(offset + i * 2 * np.pi / 3), np.sin(offset + i * 2 * np.pi / 3)]
+        )
         if not np.allclose(position[:2], expected, atol=1e-10, rtol=0):
             raise ValueError('URDF wheel layout disagrees with controller geometry')
         rotation = np.empty(9)
@@ -78,7 +96,16 @@ def sync_robot_parameters(spec, urdf, geometry, simulation, set_origin):
     # Sync visual mesh origins and scales, with explicit decimated mesh mapping.
     # Actual asset name for the wheel is read by geoms rather than assumed.
     mesh_scales = {}
-    for body_name in ('base_link', 'left_wheel_link', 'back_wheel_link', 'right_wheel_link', 'imu_link', 'mic_link', 'tray_link', 'tof_link'):
+    for body_name in (
+        'base_link',
+        'left_wheel_link',
+        'back_wheel_link',
+        'right_wheel_link',
+        'imu_link',
+        'mic_link',
+        'tray_link',
+        'tof_link',
+    ):
         visual = urdf.find(f"link[@name='{body_name}']/visual")
         if visual is None or spec.body(body_name) is None:
             continue
@@ -88,7 +115,9 @@ def sync_robot_parameters(spec, urdf, geometry, simulation, set_origin):
                 set_origin(geom, visual.find('origin'))
                 scale = visual.find('geometry/mesh').get('scale', '1 1 1')
                 scale = np.fromstring(scale, sep=' ')
-                if geom.meshname in mesh_scales and not np.allclose(mesh_scales[geom.meshname], scale):
+                if geom.meshname in mesh_scales and not np.allclose(
+                    mesh_scales[geom.meshname], scale
+                ):
                     raise ValueError(f'Inconsistent URDF scales for shared mesh {geom.meshname}')
                 mesh_scales[geom.meshname] = scale
                 spec.mesh(geom.meshname).scale = scale
@@ -106,7 +135,9 @@ def sync_robot_parameters(spec, urdf, geometry, simulation, set_origin):
                 mujoco.mju_mat2Quat(quaternion, (fr.T @ r).ravel())
                 geom.alt.type = mujoco.mjtOrientation.mjORIENTATION_QUAT
                 geom.quat = quaternion
-                spec.mesh(geom.meshname).scale = np.fromstring(visual.find('geometry/mesh').get('scale', '1 1 1'), sep=' ')
+                spec.mesh(geom.meshname).scale = np.fromstring(
+                    visual.find('geometry/mesh').get('scale', '1 1 1'), sep=' '
+                )
     contact = simulation['contact']
     small = positive(contact['roller_radius_fraction'], 'roller_radius_fraction') * radius
     width = positive(contact['roller_half_width_fraction'], 'roller_half_width_fraction') * radius
@@ -144,18 +175,28 @@ def sync_robot_parameters(spec, urdf, geometry, simulation, set_origin):
         mass = positive(element.find('mass').get('value'), link.get('name') + ' mass')
         center, rotation = pose(element.find('origin'), set_origin)
         raw = element.find('inertia')
-        xx, yy, zz, xy, xz, yz = [float(raw.get(k)) for k in ('ixx','iyy','izz','ixy','ixz','iyz')]
-        inertia = rotation @ np.array([[xx,xy,xz],[xy,yy,yz],[xz,yz,zz]]) @ rotation.T
+        xx, yy, zz, xy, xz, yz = [
+            float(raw.get(k)) for k in ('ixx', 'iyy', 'izz', 'ixy', 'ixz', 'iyz')
+        ]
+        inertia = rotation @ np.array([[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]]) @ rotation.T
         if link.get('name') in [p + '_wheel_link' for p in WHEELS]:
             prefix = link.get('name').split('_')[0]
             roller_mass = mass * fraction
-            roller_inertia = roller_mass / 5 * np.array([width**2 + small**2, 2*small**2, small**2 + width**2])
+            roller_inertia = (
+                roller_mass
+                / 5
+                * np.array([width**2 + small**2, 2 * small**2, small**2 + width**2])
+            )
             remaining = inertia + mass * parallel_axis(center)
             for i in range(16):
                 roller = spec.body(f'{prefix}_roller_{i}')
                 angle = i * 2 * np.pi / 16
-                roller.pos = [(radius-small)*np.cos(angle), (radius-small)*np.sin(angle), 0]
-                roller.quat = [np.cos(angle/2), 0, 0, np.sin(angle/2)]
+                roller.pos = [
+                    (radius - small) * np.cos(angle),
+                    (radius - small) * np.sin(angle),
+                    0,
+                ]
+                roller.quat = [np.cos(angle / 2), 0, 0, np.sin(angle / 2)]
                 geom = spec.geom(f'{prefix}_roller_collision_{i}')
                 geom.size = [small, width, small]
                 geom.mass, geom.friction = roller_mass, friction
@@ -164,16 +205,21 @@ def sync_robot_parameters(spec, urdf, geometry, simulation, set_origin):
                 joint.armature = positive(contact['armature'], 'roller armature', True)
                 matrix = np.empty(9)
                 mujoco.mju_quat2Mat(matrix, roller.quat)
-                matrix = matrix.reshape(3,3)
-                remaining -= matrix @ np.diag(roller_inertia) @ matrix.T + roller_mass*parallel_axis(roller.pos)
+                matrix = matrix.reshape(3, 3)
+                remaining -= matrix @ np.diag(
+                    roller_inertia
+                ) @ matrix.T + roller_mass * parallel_axis(roller.pos)
             hub_mass = mass - 16 * roller_mass
             center = mass * center / hub_mass
             inertia = remaining - hub_mass * parallel_axis(center)
             mass = hub_mass
         set_inertia(body, mass, center, inertia)
     chassis = spec.geom('base_link_collision')
-    chassis.size = [positive(contact['chassis_radius'], 'chassis_radius'),
-                    positive(contact['chassis_half_height'], 'chassis_half_height'), 0]
+    chassis.size = [
+        positive(contact['chassis_radius'], 'chassis_radius'),
+        positive(contact['chassis_half_height'], 'chassis_half_height'),
+        0,
+    ]
     chassis.pos = contact['chassis_center']
     for actuator in spec.actuators:
         name = actuator.target
@@ -183,7 +229,9 @@ def sync_robot_parameters(spec, urdf, geometry, simulation, set_origin):
         settings = simulation['actuators']['wheel']
         joint.armature = positive(settings['armature'], name + ' armature', True)
         joint.frictionloss = positive(settings['frictionloss'], name + ' frictionloss', True)
-        effort = positive(urdf.find(f"joint[@name='{name}']/limit").get('effort'), name + ' effort')
+        effort = positive(
+            urdf.find(f"joint[@name='{name}']/limit").get('effort'), name + ' effort'
+        )
         actuator.forcelimited = True
         actuator.forcerange = [-effort, effort]
         gain = positive(settings['velocity_gain'], 'velocity_gain')

@@ -1,18 +1,18 @@
 """Expand launch files without starting anything and describe the nodes they would create."""
+
 import importlib.util
 import json
+from pathlib import Path
 import re
 import tempfile
-from pathlib import Path
 
-import yaml
-
+from launch import LaunchContext, LaunchDescription, Substitution
 import launch.actions
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 import launch_ros.actions
 import launch_ros.descriptions
 from launch_ros.descriptions import ParameterFile
-from launch import LaunchContext, LaunchDescription, Substitution
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+import yaml
 
 TMP = tempfile.gettempdir()
 RECORDED = []
@@ -24,7 +24,7 @@ def _describe(value):
     if isinstance(value, (str, int, float, bool)) or value is None:
         return _scrub(value) if isinstance(value, str) else value
     if isinstance(value, ParameterFile):
-        source = value._ParameterFile__param_file
+        source = value.param_file
         if all(hasattr(part, 'text') for part in source):
             return _describe(''.join(part.text for part in source))
         return _describe(source)
@@ -54,6 +54,7 @@ def _recorder(base, kind):
         def __init__(self, *args, **kwargs):
             RECORDED.append({'kind': kind, 'args': _describe(args), 'kwargs': _describe(kwargs)})
             super().__init__(*args, **kwargs)
+
     Recording.__name__ = base.__name__
     return Recording
 
@@ -61,9 +62,13 @@ def _recorder(base, kind):
 def _patch():
     saved = {}
     for owner, name in [
-        (launch_ros.actions, 'Node'), (launch_ros.actions, 'LifecycleNode'),
-        (launch_ros.actions, 'ComposableNodeContainer'), (launch_ros.actions, 'LoadComposableNodes'), (launch_ros.actions, 'SetParameter'),
-        (launch_ros.descriptions, 'ComposableNode'), (launch.actions, 'IncludeLaunchDescription'),
+        (launch_ros.actions, 'Node'),
+        (launch_ros.actions, 'LifecycleNode'),
+        (launch_ros.actions, 'ComposableNodeContainer'),
+        (launch_ros.actions, 'LoadComposableNodes'),
+        (launch_ros.actions, 'SetParameter'),
+        (launch_ros.descriptions, 'ComposableNode'),
+        (launch.actions, 'IncludeLaunchDescription'),
     ]:
         saved[(owner, name)] = getattr(owner, name)
         setattr(owner, name, _recorder(saved[(owner, name)], name))
@@ -91,7 +96,9 @@ def snapshot(launch_file, overrides=None):
     saved = _patch()
     RECORDED.clear()
     try:
-        spec = importlib.util.spec_from_file_location('snapshot_' + launch_file.stem.replace('.', '_'), launch_file)
+        spec = importlib.util.spec_from_file_location(
+            'snapshot_' + launch_file.stem.replace('.', '_'), launch_file
+        )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         context = LaunchContext()

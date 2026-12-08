@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Generic spoken-announcement node: watches ROS 2 introspection/status topics named entirely
+"""
+Speak configured phrases for ROS service, action and battery events.
+
+Generic spoken-announcement node: watches ROS 2 introspection/status topics named entirely
 via parameters, and speaks the phrase configured for each outcome in phrases.yaml. No service
 or action name is hard-coded into the node itself.
 
@@ -14,10 +17,10 @@ goals, and battery events - see the DEFAULT_* constants below.
 
 from __future__ import annotations
 
-import signal
 import hashlib
 from pathlib import Path
 import queue
+import signal
 import subprocess
 import threading
 
@@ -25,7 +28,6 @@ from action_msgs.msg import GoalStatus, GoalStatusArray
 from ament_index_python.packages import get_package_share_directory
 from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
-from rclpy.signals import SignalHandlerOptions
 from rclpy.duration import Duration
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
@@ -36,6 +38,7 @@ from rclpy.qos import (
     QoSProfile,
     ReliabilityPolicy,
 )
+from rclpy.signals import SignalHandlerOptions
 from service_msgs.msg import ServiceEventInfo
 from std_srvs.srv import SetBool_Event
 import yaml
@@ -57,8 +60,12 @@ DEFAULT_SERVICES = [
 
 # Transient-local: late joiners get the last call replayed instead of silence.
 DEFAULT_STATE_SERVICES = [
-    'emergency_stop', 'twist_switch', 'waypoint_follow',
-    'battery_low', 'battery_critical', 'battery_full',
+    'emergency_stop',
+    'twist_switch',
+    'waypoint_follow',
+    'battery_low',
+    'battery_critical',
+    'battery_full',
 ]
 STATE_SERVICE_QOS = QoSProfile(
     depth=2,
@@ -83,7 +90,9 @@ _GOAL_OUTCOME_KEYS = {
 # A goal that ends while another is still active may have been preempted rather than stopped or
 # failed - see _was_superseded.
 _GOAL_ACTIVE_STATUSES = (
-    GoalStatus.STATUS_ACCEPTED, GoalStatus.STATUS_EXECUTING, GoalStatus.STATUS_CANCELING,
+    GoalStatus.STATUS_ACCEPTED,
+    GoalStatus.STATUS_EXECUTING,
+    GoalStatus.STATUS_CANCELING,
 )
 
 _READ_ONLY = ParameterDescriptor(read_only=True)  # every parameter is consumed once at startup
@@ -108,8 +117,10 @@ def _was_superseded(status_list, ended) -> bool:
     return any(
         other.status in _GOAL_ACTIVE_STATUSES
         and bytes(other.goal_info.goal_id.uuid) != bytes(ended.goal_info.goal_id.uuid)
-        and (ended.status == GoalStatus.STATUS_CANCELED
-             or (other.goal_info.stamp.sec, other.goal_info.stamp.nanosec) > stamp)
+        and (
+            ended.status == GoalStatus.STATUS_CANCELED
+            or (other.goal_info.stamp.sec, other.goal_info.stamp.nanosec) > stamp
+        )
         for other in status_list
     )
 
@@ -149,7 +160,8 @@ class GoalStatusWatcher:
 
 
 class SpeechQueue:
-    """Play announcements one at a time from pre-rendered audio files (see render_phrases.py).
+    """
+    Play announcements one at a time from pre-rendered audio files (see render_phrases.py).
 
     Depth-1 with drop-oldest: only the single most recent unplayed phrase is spoken.
     """
@@ -170,7 +182,12 @@ class SpeechQueue:
         self._thread.start()
 
     def speak(self, text: str) -> None:
-        """Queue a phrase for playback, dropping the oldest pending one if the queue is full."""
+        """
+        Queue a phrase, dropping the oldest pending phrase when full.
+
+        Queue a phrase for playback, dropping the oldest pending one if the queue is
+        full.
+        """
         try:
             self._queue.put_nowait(text)
         except queue.Full:
@@ -213,10 +230,20 @@ class SpeechQueue:
 
 
 class IndicatorNode(Node):
-    """Watches service introspection and configured goal-status topics, speaking phrases.yaml."""
+    """
+    Watch service and goal-status topics and speak configured phrases.
+
+    Watches service introspection and configured goal-status topics, speaking
+    phrases.yaml.
+    """
 
     def __init__(self) -> None:
-        """Declare parameters, load phrases.yaml, and subscribe to every watched service/topic."""
+        """
+        Load phrases and subscribe to configured topics.
+
+        Declare parameters, load phrases.yaml, and subscribe to every watched
+        service/topic.
+        """
         super().__init__('indicator_node')
 
         self.declare_parameter('speaker_device', DEFAULT_SPEAKER_DEVICE, _READ_ONLY)
@@ -257,7 +284,12 @@ class IndicatorNode(Node):
         )
 
     def _build_goal_watchers(self, watcher_names: list[str]) -> dict[str, GoalStatusWatcher]:
-        """Declare each watcher's <name>.topic parameter and subscribe it, skipping unset ones."""
+        """
+        Create subscriptions for watchers with a configured topic.
+
+        Declare each watcher's <name>.topic parameter and subscribe it, skipping unset
+        ones.
+        """
         watchers = {}
         for name in watcher_names:
             default_topic = DEFAULT_GOAL_STATUS_TOPICS.get(name, '')
@@ -268,7 +300,8 @@ class IndicatorNode(Node):
             watcher = GoalStatusWatcher(name, self._goal_status_phrases.get(name, {}))
             watchers[name] = watcher
             self.create_subscription(
-                GoalStatusArray, topic, self._make_goal_status_callback(watcher), 10)
+                GoalStatusArray, topic, self._make_goal_status_callback(watcher), 10
+            )
         return watchers
 
     def destroy_node(self) -> bool:
@@ -286,19 +319,36 @@ class IndicatorNode(Node):
         return state_phrases.get('failure', 'Error')  # unconfigured failure still announces
 
     def _make_goal_status_callback(self, watcher: GoalStatusWatcher):
-        """Build a GoalStatusArray callback that speaks every phrase watcher.resolve() returns."""
+        """
+        Build a callback that speaks resolved goal-status phrases.
+
+        Build a GoalStatusArray callback that speaks every phrase watcher.resolve()
+        returns.
+        """
+
         def callback(msg: GoalStatusArray) -> None:
             for phrase in watcher.resolve(msg):
                 self.get_logger().info(f'{watcher.name}: -> {phrase!r}')
                 self._speech.speak(phrase)
+
         return callback
 
     def _make_callback(self, service: str):
-        """Build a _service_event callback that correlates request/response pairs for service."""
+        """
+        Build a callback that correlates service requests and responses.
+
+        Build a _service_event callback that correlates request/response pairs for
+        service.
+        """
         pending = self._pending.setdefault(service, {})
 
         def callback(msg: SetBool_Event) -> None:
-            """Cache the request on REQUEST_RECEIVED, then speak on the matching RESPONSE_SENT."""
+            """
+            Cache requests and announce matching responses.
+
+            Cache the request on REQUEST_RECEIVED, then speak on the matching
+            RESPONSE_SENT.
+            """
             key = (bytes(msg.info.client_gid), msg.info.sequence_number)
 
             if msg.info.event_type == ServiceEventInfo.REQUEST_RECEIVED:
@@ -324,8 +374,13 @@ class IndicatorNode(Node):
 
 
 def main(args=None):
-    """Initialize rclpy, spin IndicatorNode, and shut down cleanly."""
-    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    """
+    Initialize ROS, spin the support nodes and shut down cleanly.
+
+    Initialize rclpy, spin IndicatorNode, and shut down cleanly.
+    """
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is
+    # destroyed.
     stop = []
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.append(True))

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Node-level unit tests for lekiwi_audio's IndicatorNode.
+"""
+Node-level unit tests for lekiwi_audio's IndicatorNode.
 
 Uses rclpy directly (no launch_testing, no live service graph) by initializing
 rclpy once per session via a session-scoped fixture (conftest.py). Tests
@@ -7,10 +8,10 @@ exercise pure logic methods that don't require a live ROS graph - no service
 calls, no subscribers actually firing.
 """
 
-import pytest
 from action_msgs.msg import GoalStatus, GoalStatusArray
-from lekiwi_audio.indicator_node import GoalStatusWatcher, IndicatorNode, _phrase_filename
+from lekiwi_audio.indicator_node import _phrase_filename, GoalStatusWatcher, IndicatorNode
 from lekiwi_audio.render_phrases import phrase_filename as render_phrase_filename
+import pytest
 
 # rclpy is initialized by conftest.py (session-scoped, idempotent).
 
@@ -24,7 +25,8 @@ def node():
 
 
 class TestPhraseFilenameConsistency:
-    """Verify the two independent hash implementations always agree.
+    """
+    Verify the two independent hash implementations always agree.
 
     indicator_node._phrase_filename() and render_phrases.phrase_filename()
     must always agree - they're the only link between build-time rendering
@@ -40,7 +42,6 @@ class TestPhraseFilenameConsistency:
 
 
 class TestPhraseFor:
-
     def test_true_success_returns_configured_phrase(self, node):
         assert node._phrase_for('emergency_stop', True, True) == 'Emergency stop enabled'
 
@@ -73,14 +74,20 @@ def _make_status(status_code, goal_id_byte):
 
 
 def _status_array(status_code, goal_id_byte):
-    """Build a GoalStatusArray with one GoalStatus entry for testing."""
+    """
+    Build a callback that speaks resolved goal-status phrases.
+
+    Build a GoalStatusArray with one GoalStatus entry for testing.
+    """
     msg = GoalStatusArray()
     msg.status_list = [_make_status(status_code, goal_id_byte)]
     return msg
 
 
 _NAV_GOAL_PHRASES = {
-    'success': 'Goal reached', 'failure': 'Goal failed', 'canceled': 'Goal canceled',
+    'success': 'Goal reached',
+    'failure': 'Goal failed',
+    'canceled': 'Goal canceled',
 }
 
 
@@ -129,8 +136,11 @@ class TestGoalStatusWatcher:
         ]
         assert watcher.resolve(msg) == []
 
-    @pytest.mark.parametrize('other_stamp, expected', [(20, []), (5, ['Goal failed'])],
-                             ids=['preempted_by_newer', 'newer_goal_rejected'])
+    @pytest.mark.parametrize(
+        'other_stamp, expected',
+        [(20, []), (5, ['Goal failed'])],
+        ids=['preempted_by_newer', 'newer_goal_rejected'],
+    )
     def test_aborted_goal_is_silent_only_when_a_newer_goal_is_active(self, other_stamp, expected):
         # Nav2 aborts (not cancels) the goal it preempts.
         watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
@@ -155,7 +165,12 @@ class TestGoalStatusWatcher:
 
 
 class TestIndicatorNodeGoalWatcherWiring:
-    """Confirms IndicatorNode builds watchers from parameters/phrases.yaml and wires them up."""
+    """
+    Check watcher configuration and subscription wiring.
+
+    Confirms IndicatorNode builds watchers from parameters/phrases.yaml and wires them
+    up.
+    """
 
     def test_default_nav_goal_watcher_is_built(self, node):
         assert 'nav_goal' in node._goal_watchers
@@ -168,16 +183,19 @@ class TestIndicatorNodeGoalWatcherWiring:
         assert spoken == ['Goal reached']
 
 
-@pytest.mark.parametrize('value,success,expected', [
-    (True, True, ['Sending navigation goal']),
-    (True, False, ['Navigation goal rejected']),
-    (False, True, []),
-    (False, False, []),
-])
+@pytest.mark.parametrize(
+    'value,success,expected',
+    [
+        (True, True, ['Sending navigation goal']),
+        (True, False, ['Navigation goal rejected']),
+        (False, True, []),
+        (False, False, []),
+    ],
+)
 def test_nav2_submission_event_announcements(node, monkeypatch, value, success, expected):
+    from lekiwi_audio.indicator_node import DEFAULT_SERVICES, DEFAULT_STATE_SERVICES
     from service_msgs.msg import ServiceEventInfo
     from std_srvs.srv import SetBool, SetBool_Event
-    from lekiwi_audio.indicator_node import DEFAULT_SERVICES, DEFAULT_STATE_SERVICES
 
     assert 'nav2_send_goal' in DEFAULT_SERVICES
     assert 'nav2_send_goal' not in DEFAULT_STATE_SERVICES

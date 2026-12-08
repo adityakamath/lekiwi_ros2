@@ -13,7 +13,10 @@ setup(
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/launch', glob('launch/*.py')),
         ('share/' + package_name + '/config/nav2', glob('config/nav2/*.yaml')),
-        ('share/' + package_name + '/config/robot_localization', glob('config/robot_localization/*.yaml')),
+        (
+            'share/' + package_name + '/config/robot_localization',
+            glob('config/robot_localization/*.yaml'),
+        ),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -22,7 +25,6 @@ setup(
     description='Navigation stack for LeKiwi robot: sensor fusion and SLAM',
     license='Apache-2.0',
     extras_require={'test': ['pytest']},
-    tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'nav2_target_node = lekiwi_navigation.nav2_target_node:main',

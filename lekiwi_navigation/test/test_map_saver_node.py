@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Node-level unit tests for MapSaverNode's save-generation guard: a save/serialize callback
-whose gen no longer matches _save_generation must no-op instead of racing a newer save."""
+"""
+Check that stale callbacks cannot change a newer save operation.
+
+Node-level unit tests for MapSaverNode's save-generation guard: a save/serialize callback
+whose gen no longer matches _save_generation must no-op instead of racing a newer save.
+"""
 
 from unittest.mock import MagicMock
 
-import pytest
-
 from lekiwi_navigation.map_saver_node import MapSaverNode
+import pytest
+import yaml
 
 # rclpy is initialized by conftest.py (session-scoped, idempotent).
 
@@ -21,7 +25,6 @@ def node():
 
 
 class TestSaveWatchdogGuard:
-
     def test_stale_gen_leaves_saving_state_untouched(self, node):
         node._save_generation = 2
         node._saving = True
@@ -40,7 +43,6 @@ class TestSaveWatchdogGuard:
 
 
 class TestOnSaveDoneGuard:
-
     def test_stale_gen_ignores_result_and_does_not_serialize(self, node):
         node._save_generation = 2
         future = MagicMock()
@@ -61,7 +63,6 @@ class TestOnSaveDoneGuard:
 
 
 class TestOnSerializeDoneGuard:
-
     def test_stale_gen_skips_starting_pose_and_clear(self, node):
         node._save_generation = 2
         node._save_starting_pose = MagicMock()
@@ -85,23 +86,36 @@ class TestOnSerializeDoneGuard:
 
 
 class TestStartingPoseFrames:
-
     def test_frames_default_to_the_unprefixed_names(self, node):
         assert node.get_parameter('map_frame').value == 'map'
         assert node.get_parameter('base_frame').value == 'base_footprint'
 
     @pytest.mark.parametrize('prefix', ['', 'robot1/'])
-    def test_starting_pose_is_looked_up_between_the_configured_frames(self, node, tmp_path, prefix):
-        from geometry_msgs.msg import TransformStamped
+    def test_starting_pose_is_looked_up_between_the_configured_frames(
+        self, node, tmp_path, prefix
+    ):
         from unittest.mock import patch
+
+        from geometry_msgs.msg import TransformStamped
         from rclpy.parameter import Parameter
-        node.set_parameters([Parameter('map_frame', value=f'{prefix}map'),
-                             Parameter('base_frame', value=f'{prefix}base_footprint')])
+
+        node.set_parameters(
+            [
+                Parameter('map_frame', value=f'{prefix}map'),
+                Parameter('base_frame', value=f'{prefix}base_footprint'),
+            ]
+        )
         node._map_name = str(tmp_path / 'map')
         pose = TransformStamped()
         pose.transform.translation.x, pose.transform.translation.y = 1.0, 2.0
         pose.transform.rotation.w = 1.0
-        with patch('lekiwi_navigation.map_saver_node.lookup_transform', return_value=pose) as lookup:
+        with patch(
+            'lekiwi_navigation.map_saver_node.lookup_transform', return_value=pose
+        ) as lookup:
             node._save_starting_pose()
         lookup.assert_called_once_with(f'{prefix}map', f'{prefix}base_footprint')
-        assert (tmp_path / 'starting_pose.yaml').read_text().startswith('theta: 0.0')
+        assert yaml.safe_load((tmp_path / 'starting_pose.yaml').read_text()) == {
+            'theta': 0.0,
+            'x': 1.0,
+            'y': 2.0,
+        }

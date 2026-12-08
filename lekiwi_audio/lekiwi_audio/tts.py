@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Kokoro-82M TTS synthesis for lekiwi_audio - used only at build time, by render_phrases.py.
+"""
+Kokoro-82M TTS synthesis for lekiwi_audio - used only at build time, by render_phrases.py.
 
 Voice model files are bundled under this package's own share directory (voices/kokoro/).
 """
 
 from __future__ import annotations
 
-import os
-import tempfile
 from contextlib import contextmanager
+import os
 from pathlib import Path
+import tempfile
 
+from ament_index_python.packages import get_package_share_directory
+from kokoro_onnx import Kokoro
 import numpy as np
 import onnxruntime as ort
 import soundfile as sf
-from ament_index_python.packages import get_package_share_directory
-from kokoro_onnx import Kokoro
 
 
 def default_voice_paths() -> tuple[str, str]:
@@ -29,7 +30,8 @@ def default_voice_paths() -> tuple[str, str]:
 
 @contextmanager
 def _capped_onnx_threads(n: int):
-    """Cap onnxruntime's thread pool for the duration of the block.
+    """
+    Cap onnxruntime's thread pool for the duration of the block.
 
     kokoro-onnx builds InferenceSession with no sess_options to intercept, so this patches
     __init__ itself - keeps build-time synthesis from fighting a concurrent colcon build.
@@ -75,7 +77,8 @@ class Synthesizer:
         self._boost_db = volume_boost_db
 
     def synthesize(self, text: str) -> str:
-        """Return the path to a gain-boosted WAV file ready to play.
+        """
+        Return the path to a gain-boosted WAV file ready to play.
 
         Boost is applied in-process via a numpy gain multiply, not an ffmpeg subprocess.
         """

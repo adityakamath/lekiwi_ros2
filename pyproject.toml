@@ -1,6 +1,11 @@
 [tool.ruff]
 line-length = 99
 target-version = "py312"
+# Submodules keep their own lint policy.
+extend-exclude = ["modules"]
+
+[tool.ruff.format]
+quote-style = "single"
 
 [tool.ruff.lint]
 # E, F, W only - deliberately not "I" (import sorting). ament_flake8's bundled
@@ -10,9 +15,7 @@ target-version = "py312"
 # every commit fights itself. ament_flake8 stays the source of truth for import
 # order; ruff covers everything else quickly, without a ROS environment.
 select = ["E", "F", "W"]
-ignore = [
-    "E501",  # line length - not enforced here; several pre-existing lines already exceed it
-]
+
 
 [tool.basedpyright]
 # Scoped to lekiwi_control for now, not the whole repo - the highest-value package to

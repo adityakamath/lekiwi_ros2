@@ -1,4 +1,5 @@
 """Keep point fields intact while removing only nonfinite 3D samples."""
+
 import math
 import struct
 
@@ -6,9 +7,8 @@ import numpy as np
 import pytest
 
 pytest.importorskip('sensor_msgs.msg')
-from sensor_msgs.msg import PointCloud2, PointField
-
-from lekiwi_mujoco.gemini2_cloud import finite_cloud
+from lekiwi_mujoco.gemini2_cloud import finite_cloud  # noqa: E402, I100
+from sensor_msgs.msg import PointCloud2, PointField  # noqa: E402, I100
 
 
 @pytest.mark.parametrize('colored', [False, True])
@@ -16,21 +16,34 @@ from lekiwi_mujoco.gemini2_cloud import finite_cloud
 def test_compacts_invalid_points_and_preserves_colors(colored, bigendian):
     order = '>' if bigendian else '<'
     stride = 20 if colored else 12
-    fields = [PointField(name=name, offset=i * 4, datatype=PointField.FLOAT32, count=1)
-              for i, name in enumerate(('x', 'y', 'z'))]
+    fields = [
+        PointField(name=name, offset=i * 4, datatype=PointField.FLOAT32, count=1)
+        for i, name in enumerate(('x', 'y', 'z'))
+    ]
     if colored:
         fields.append(PointField(name='rgb', offset=16, datatype=PointField.FLOAT32, count=1))
     records = []
-    for x, color in [(1., 0x00FF1020), (float('nan'), 0x00FF2030),
-                     (float('inf'), 0x00FF3040), (2., 0x00010203)]:
-        raw = struct.pack(order + 'fff', x, 3., 4.)
+    for x, color in [
+        (1.0, 0x00FF1020),
+        (float('nan'), 0x00FF2030),
+        (float('inf'), 0x00FF3040),
+        (2.0, 0x00010203),
+    ]:
+        raw = struct.pack(order + 'fff', x, 3.0, 4.0)
         if colored:
             raw += bytes(4) + struct.pack(order + 'I', color)
         records.append(raw)
     data = b''.join(records[:2]) + bytes(8) + b''.join(records[2:]) + bytes(8)
-    msg = PointCloud2(width=2, height=2, fields=fields, point_step=stride,
-                      row_step=2 * stride + 8, data=data, is_bigendian=bigendian,
-                      is_dense=False)
+    msg = PointCloud2(
+        width=2,
+        height=2,
+        fields=fields,
+        point_step=stride,
+        row_step=2 * stride + 8,
+        data=data,
+        is_bigendian=bigendian,
+        is_dense=False,
+    )
     out = finite_cloud(msg)
     assert out.height == 1 and out.width == 2
     assert out.row_step == 2 * stride and out.is_dense

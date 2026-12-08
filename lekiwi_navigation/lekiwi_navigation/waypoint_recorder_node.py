@@ -46,7 +46,8 @@ Cancelling or resetting also clears nav2's own plan-visualization topics (/plan 
 which otherwise keep showing the last path received even after the goal that produced it is
 gone.
 
-Parameters:
+Parameters
+----------
     number_of_loops  int  Total passes through the waypoint list per start
                           (default: 0, i.e. loop forever; N>0 = exactly N passes)
     frame_id         str  TF frame waypoints are recorded in (default: map)
@@ -58,19 +59,22 @@ Parameters:
                           it gates motor_diagnostics/bno055_diagnostics.
     max_retries      int  Consecutive failures at the same waypoint before giving up on it
                           and removing it from the list (default: 3)
+
 """
 
-import signal
 import copy
+import signal
 
 from action_msgs.msg import GoalStatus, GoalStatusArray
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+from geometry_msgs.msg import PoseStamped
+from lekiwi_navigation.util_tf_on_demand import lookup_transform
+from nav2_msgs.action import FollowWaypoints, NavigateToPose
+from nav_msgs.msg import Path
 import rclpy
-from rclpy.signals import SignalHandlerOptions
-from rclpy._rclpy_pybind11.service_introspection import ServiceIntrospectionState
 from rclpy.action import ActionClient
-from rclpy.executors import SingleThreadedExecutor
 from rclpy.duration import Duration
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import (
     DurabilityPolicy,
@@ -79,13 +83,10 @@ from rclpy.qos import (
     QoSProfile,
     ReliabilityPolicy,
 )
-
-from geometry_msgs.msg import PoseStamped
-from nav2_msgs.action import FollowWaypoints, NavigateToPose
-from nav_msgs.msg import Path
+from rclpy.service_introspection import ServiceIntrospectionState
+from rclpy.signals import SignalHandlerOptions
 from std_srvs.srv import SetBool
 from visualization_msgs.msg import Marker, MarkerArray
-from lekiwi_navigation.util_tf_on_demand import lookup_transform
 
 # /waypoint_follow reflects ongoing patrol state, not a one-shot action - late-joining
 # subscribers (audio indicator, bool_toggle_node) should learn current state on connect.
@@ -115,7 +116,12 @@ class WaypointRecorderNode(Node):
     """Records waypoints from the robot's pose and drives a looping patrol between them."""
 
     def __init__(self):
-        """Declare parameters, set up TF/publishers/the action client, and create the services."""
+        """
+        Initialize parameters, TF, publishers, actions and services.
+
+        Declare parameters, set up TF/publishers/the action client, and create the
+        services.
+        """
         super().__init__('waypoint_recorder_node')
 
         self.declare_parameter('number_of_loops', 0)
@@ -150,7 +156,6 @@ class WaypointRecorderNode(Node):
         self._failed_waypoint = None
         self._consecutive_failures = 0
 
-
         self._marker_pub = self.create_publisher(MarkerArray, marker_topic, 10)
         self._diagnostics_pub = self.create_publisher(DiagnosticArray, diagnostics_topic, 10)
         self._plan_pubs = [self.create_publisher(Path, topic, 10) for topic in _PLAN_TOPICS]
@@ -175,11 +180,14 @@ class WaypointRecorderNode(Node):
         reset_srv = self.create_service(SetBool, 'reset_waypoints', self._handle_reset)
         for srv in (record_srv, reset_srv):
             srv.configure_introspection(
-                self.get_clock(), qos_profile_services_default, ServiceIntrospectionState.CONTENTS)
+                self.get_clock(), qos_profile_services_default, ServiceIntrospectionState.CONTENTS
+            )
         # /waypoint_follow gets transient-local state QoS (STATE_SERVICE_QOS above); record/reset
-        # stay one-shot - replaying a stale call there would announce something that didn't just happen.
+        # stay one-shot - replaying a stale call there would announce something that didn't
+        # just happen.
         follow_srv.configure_introspection(
-            self.get_clock(), STATE_SERVICE_QOS, ServiceIntrospectionState.CONTENTS)
+            self.get_clock(), STATE_SERVICE_QOS, ServiceIntrospectionState.CONTENTS
+        )
 
         self.get_logger().info(
             'waypoint_recorder_node ready: /record_waypoint, /waypoint_follow, /reset_waypoints'
@@ -232,7 +240,8 @@ class WaypointRecorderNode(Node):
         return response
 
     def _publish_markers(self):
-        """Publish an arrow + index label for every recorded waypoint, including queued ones.
+        """
+        Publish an arrow + index label for every recorded waypoint, including queued ones.
 
         Leading DELETEALL clears stale markers atomically before the fresh state is added -
         RViz2/Foxglove process MarkerArrays sequentially, so this produces no visible flicker.
@@ -243,8 +252,12 @@ class WaypointRecorderNode(Node):
         markers.markers.append(delete_all)
         self._append_waypoint_markers(markers, self._waypoints, 'waypoints', (0.0, 1.0, 0.0))
         self._append_waypoint_markers(
-            markers, self._pending_waypoints, 'pending_waypoints', (1.0, 0.65, 0.0),
-            index_offset=len(self._waypoints))
+            markers,
+            self._pending_waypoints,
+            'pending_waypoints',
+            (1.0, 0.65, 0.0),
+            index_offset=len(self._waypoints),
+        )
         self._marker_pub.publish(markers)
 
     def _append_waypoint_markers(self, markers, waypoints, ns, color, index_offset=0):
@@ -323,7 +336,9 @@ class WaypointRecorderNode(Node):
             return response
 
         resuming, start_index = self._send_patrol_goal()
-        passes_desc = 'continuous' if self._number_of_loops == 0 else f'{self._number_of_loops} pass(es)'
+        passes_desc = (
+            'continuous' if self._number_of_loops == 0 else f'{self._number_of_loops} pass(es)'
+        )
         response.success = True
         response.message = (
             f'Patrol {"resumed at" if resuming else "requested:"} waypoint {start_index}, '
@@ -333,15 +348,20 @@ class WaypointRecorderNode(Node):
         return response
 
     def _total_passes(self) -> int:
-        """Total passes through the waypoint list (the number_of_loops parameter's 0 means
-        loop forever, mapped here to the action field's max representable value)."""
+        """
+        Return the configured number of waypoint-list passes.
+
+        Total passes through the waypoint list (the number_of_loops parameter's 0 means loop
+        forever, mapped here to the action field's max representable value).
+        """
         return self._number_of_loops if self._number_of_loops > 0 else _UINT32_MAX
 
     def _send_patrol_goal(self):
-        """Send a FollowWaypoints goal, resuming from self._to_waypoint if applicable.
+        """
+        Send a FollowWaypoints goal, resuming from self._to_waypoint if applicable.
 
-        Shared by _start_patrol, the resume-after-detour path in _on_nav_status, and the
-        loop-boundary merge in _on_feedback. Returns (resuming, start_index).
+        Shared by _start_patrol, the resume-after-detour path in _on_nav_status, and the loop-
+        boundary merge in _on_feedback. Returns (resuming, start_index).
         """
         total = len(self._waypoints)
         resuming = self._last_feedback_waypoint is not None
@@ -375,12 +395,15 @@ class WaypointRecorderNode(Node):
             return
         self._goal_handle = goal_handle
         self.get_logger().info('Patrol goal accepted.')
-        goal_handle.get_result_async().add_done_callback(
-            lambda f: self._on_result(f, goal_handle))
+        goal_handle.get_result_async().add_done_callback(lambda f: self._on_result(f, goal_handle))
 
     def _on_feedback(self, feedback_msg):
-        """Track loop/waypoint progress, merge queued waypoints at a loop boundary, and publish
-        diagnostics on every change."""
+        """
+        Track progress, merge queued waypoints and publish feedback.
+
+        Track loop/waypoint progress, merge queued waypoints at a loop boundary, and publish
+        diagnostics on every change.
+        """
         current_waypoint = feedback_msg.feedback.current_waypoint
         if current_waypoint == self._last_feedback_waypoint:
             return  # no change since the last feedback tick - nothing new to report
@@ -401,8 +424,9 @@ class WaypointRecorderNode(Node):
             self._failed_waypoint = None
             self._consecutive_failures = 0
 
-        self._from_waypoint = self._last_feedback_waypoint if (
-            self._last_feedback_waypoint is not None) else -1
+        self._from_waypoint = (
+            self._last_feedback_waypoint if (self._last_feedback_waypoint is not None) else -1
+        )
         self._to_waypoint = current_waypoint
         self._last_feedback_waypoint = current_waypoint
         self._leg_start_time = now
@@ -418,7 +442,8 @@ class WaypointRecorderNode(Node):
             self._merge_pending_waypoints()
 
     def _merge_pending_waypoints(self):
-        """Fold queued recordings into self._waypoints and resend the goal.
+        """
+        Fold queued recordings into self._waypoints and resend the goal.
 
         Called from a loop wrap in _on_feedback, and from _remove_unreachable_waypoint when
         removing the last active waypoint would otherwise orphan pending ones.
@@ -436,7 +461,11 @@ class WaypointRecorderNode(Node):
         self._send_patrol_goal()
 
     def _on_nav_feedback(self, msg):
-        """Cache the latest /navigate_to_pose feedback for the diagnostics ETA fields."""
+        """
+        Cache navigation status and retry pending resumes.
+
+        Cache the latest /navigate_to_pose feedback for the diagnostics ETA fields.
+        """
         if self._goal_handle is None:
             return  # not patrolling - this /navigate_to_pose goal isn't ours
         if self._resume_timer is not None:
@@ -445,7 +474,8 @@ class WaypointRecorderNode(Node):
         self._publish_diagnostics()
 
     def _on_result(self, future, goal_handle):
-        """Handle the FollowWaypoints result: clean stop, finish, auto-resume, or give up.
+        """
+        Handle the FollowWaypoints result: clean stop, finish, auto-resume, or give up.
 
         goal_handle identifies which specific goal this result belongs to, since a spliced-in
         recording (_handle_record) can preempt the current one with a new goal.
@@ -541,12 +571,19 @@ class WaypointRecorderNode(Node):
         if self._latest_nav_status is None:
             return False
         active = (
-            GoalStatus.STATUS_ACCEPTED, GoalStatus.STATUS_EXECUTING, GoalStatus.STATUS_CANCELING,
+            GoalStatus.STATUS_ACCEPTED,
+            GoalStatus.STATUS_EXECUTING,
+            GoalStatus.STATUS_CANCELING,
         )
         return any(status.status in active for status in self._latest_nav_status.status_list)
 
     def _on_nav_status(self, msg):
-        """Cache the latest /navigate_to_pose status and retry a pending resume if one's due."""
+        """
+        Cache navigation status and retry pending resumes.
+
+        Cache the latest /navigate_to_pose status and retry a pending resume if one's
+        due.
+        """
         self._latest_nav_status = msg
         if self._resume_timer is not None:
             self._try_resume_after_handoff()
@@ -581,7 +618,12 @@ class WaypointRecorderNode(Node):
         return response
 
     def _estimate_loop_duration(self):
-        """Estimate total loop duration from observed leg times, or the current ETA as a fallback."""
+        """
+        Estimate loop duration from observed legs or the current ETA.
+
+        Estimate total loop duration from observed leg times, or the current ETA as a
+        fallback.
+        """
         total = len(self._waypoints)
         if total == 0:
             return None
@@ -632,16 +674,21 @@ class WaypointRecorderNode(Node):
                 eta_sec = eta.sec + eta.nanosec * 1e-9
                 recoveries = nav_feedback.number_of_recoveries
                 values.append(
-                    KeyValue(key='estimated_time_to_waypoint_sec', value=f'{eta_sec:.1f}'))
-                values.append(KeyValue(
-                    key='distance_to_waypoint_m',
-                    value=f'{nav_feedback.distance_remaining:.2f}'))
+                    KeyValue(key='estimated_time_to_waypoint_sec', value=f'{eta_sec:.1f}')
+                )
+                values.append(
+                    KeyValue(
+                        key='distance_to_waypoint_m',
+                        value=f'{nav_feedback.distance_remaining:.2f}',
+                    )
+                )
                 values.append(KeyValue(key='number_of_recoveries', value=str(recoveries)))
 
             estimated_loop = self._estimate_loop_duration()
             if estimated_loop is not None:
                 values.append(
-                    KeyValue(key='estimated_loop_duration_sec', value=f'{estimated_loop:.1f}'))
+                    KeyValue(key='estimated_loop_duration_sec', value=f'{estimated_loop:.1f}')
+                )
 
             status.level = DiagnosticStatus.WARN if recoveries > 0 else DiagnosticStatus.OK
             status.message = (
@@ -693,8 +740,13 @@ class WaypointRecorderNode(Node):
 
 
 def main(args=None):
-    """Initialize rclpy, spin WaypointRecorderNode, and shut down cleanly."""
-    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    """
+    Initialize ROS, spin the support nodes and shut down cleanly.
+
+    Initialize rclpy, spin WaypointRecorderNode, and shut down cleanly.
+    """
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is
+    # destroyed.
     stop = []
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.append(True))
