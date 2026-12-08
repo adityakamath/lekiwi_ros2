@@ -51,6 +51,7 @@ def _scrub(text):
 
 def _recorder(base, kind):
     class Recording(base):
+
         def __init__(self, *args, **kwargs):
             RECORDED.append({'kind': kind, 'args': _describe(args), 'kwargs': _describe(kwargs)})
             super().__init__(*args, **kwargs)

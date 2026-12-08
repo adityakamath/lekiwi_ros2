@@ -44,7 +44,7 @@ ros2 launch lekiwi_control teleop.launch.py                                    #
 | `diagnostics` | `false` | Also start the motor and IMU diagnostics nodes |
 | `enable_odom_tf` | `true` | Publish `odom -> base_footprint` from wheel odometry |
 | `joy` | `false` | Start `joy_node` on this device |
-| `use_sim_time` | `false` | Use `/clock` instead of system time |
+| `use_sim_time` | `false`; `true` with `mujoco` | Use `/clock` instead of system time |
 | `ros2_control_hardware_type` | `real` | `real` or `mujoco` |
 | `mujoco_scene`, `mujoco_model`, `mujoco_headless` | `flat`, `""`, `false` | `mujoco` only: scene (`flat`, `arena`, `home`, `maze`, `none` or a file), a pre-built MJCF (empty generates one at launch), and whether to skip the viewer |
 
@@ -78,7 +78,9 @@ flowchart LR
     G --> SI["state_interfaces_broadcaster<br/>real hardware with diagnostics:=true"]
 ```
 
-With `diagnostics:=true` on real hardware, the motor diagnostics node (and the IMU one with `imu: true`) start 3 s after `control.launch.py` starts.
+If a spawner fails, the whole launch shuts down, including anything that included `control.launch.py`.
+
+With `diagnostics:=true` on real hardware, the motor diagnostics node (and the IMU one with `imu: true`) start with the rest of the stack.
 
 **`control.yaml`** sets the controller manager and the `OmniWheelDriveController`: three wheels at 60°, 180° and 300°, robot radius and wheel radius. The MuJoCo model reads its wheel geometry from here too. The controller enforces no speed limits.
 
@@ -90,7 +92,7 @@ Velocity commands take one path: `joy_teleop` publishes on `/cmd_vel_teleop`, Na
 
 | Node | What it does |
 |------|--------------|
-| `twist_switch_node` | Selects between teleop and Nav2 commands through the `/twist_switch` service |
+| `twist_switch_node` | Selects between teleop and Nav2 commands through the `/twist_switch` service, and drops commands containing NaN or infinity |
 | `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch` and `/waypoint_follow` flip on each press, and stay in sync when the services are called from elsewhere. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/_service_event` replays it) |
 | `collision_toggle_node` | While the R1 button is held, disables the collision monitor's predictive stop; releasing it re-enables it |
 

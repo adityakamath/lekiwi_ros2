@@ -62,6 +62,7 @@ def generate_test_description(hardware_type):
 
 
 class TestControl(unittest.TestCase):
+
     def test_controllers_activate_and_joint_states_arrive(self):
         """Verify controller activation and wheel feedback through ROS services and topics."""
         if not rclpy.ok():
@@ -96,6 +97,7 @@ class TestControl(unittest.TestCase):
 
 @launch_testing.post_shutdown_test()
 class TestCleanup(unittest.TestCase):
+
     def test_remove_temporary_profile(self, hardware_profile):
         """Remove the temporary hardware profile after all launch processes stop."""
         Path(hardware_profile).unlink(missing_ok=True)

@@ -13,7 +13,6 @@ Navigation for LeKiwi: sensor fusion, mapping, localization, path planning and p
 | `config/robot_localization/` | EKF settings, one file per fusion mode |
 | `config/nav2/` | Nav2 (`nav2.yaml`), AMCL, slam_toolbox, map saver, waypoint recorder, Nav2 target and display-only octomap (`sensor_octomaps.yaml`) settings |
 | `lekiwi_navigation/` | `map_saver_node`, `waypoint_recorder_node` and `nav2_target_node` |
-| `lekiwi_navigation/util_velocity_limits.py` | Derives the Nav2 speed limits (MPPI, behavior server, velocity smoother) from the joystick axis scales in `lekiwi_control`'s `base_teleop.yaml`, so teleop and Nav2 share one set of numbers; `nav2.launch.py` applies them at launch |
 | `lekiwi_navigation/util_tf_on_demand.py` | `lookup_transform()`: one `map` <- `base_footprint` lookup through a short-lived TF listener, used by the map saver and waypoint recorder so idle nodes do not decode every `/tf` message (the EKF alone publishes at 30 Hz) |
 | `maps/` | Saved maps, one folder each (not committed) |
 

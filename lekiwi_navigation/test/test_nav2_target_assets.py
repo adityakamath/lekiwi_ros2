@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class TestTargetAssets(unittest.TestCase):
+
     def test_button_is_one_shot_setbool(self):
         config = yaml.safe_load((ROOT / 'lekiwi_control/config/base_teleop.yaml').read_text())
         commands = config['/**/joy_teleop']['ros__parameters']

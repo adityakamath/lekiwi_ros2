@@ -22,6 +22,7 @@ def node():
 
 
 class TestOnNavFeedbackGuard:
+
     def test_ignored_when_not_patrolling(self, node):
         node._goal_handle = None
         msg = MagicMock()
@@ -46,6 +47,7 @@ class TestOnNavFeedbackGuard:
 
 
 class TestRecordFrames:
+
     def test_frames_default_to_the_unprefixed_names(self, node):
         assert node.get_parameter('frame_id').value == 'map'
         assert node.get_parameter('base_frame').value == 'base_footprint'

@@ -265,7 +265,7 @@ python3 lekiwi_description/test/test_urdf_xacro.py --write       # urdf/base.urd
 cd lekiwi_mujoco && python3 -m lekiwi_mujoco.build_mujoco_models  # MuJoCo models
 ```
 
-Run the tests from a built and sourced workspace, from the workspace root, after `pip install -r src/lekiwi_ros2/requirements-dev.txt` (lint with `ruff check .`), `pip install -r src/lekiwi_ros2/lekiwi_mujoco/requirements.txt` and `pip install -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt`:
+Run the tests from a built and sourced workspace, from the workspace root, after `pip install -r src/lekiwi_ros2/requirements-dev.txt` (lint with `ruff check .`, and `ament_flake8 lekiwi_*` and `ament_pep257 lekiwi_*` from `src/lekiwi_ros2`), `pip install -r src/lekiwi_ros2/lekiwi_mujoco/requirements.txt` and `pip install -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt`:
 
 ```bash
 pytest src/lekiwi_ros2/{lekiwi_control,lekiwi_navigation,lekiwi_description,lekiwi_mujoco,lekiwi_audio}/test \

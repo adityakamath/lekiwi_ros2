@@ -70,6 +70,7 @@ def _call_service(node, client, data):
 
 
 class TestWaypointRecorderServices(unittest.TestCase):
+
     @classmethod
     def setUpClass(cls):
         cls._node = _make_node('test_waypoint_recorder')
@@ -107,6 +108,7 @@ class TestWaypointRecorderServices(unittest.TestCase):
 
 
 class TestMapSaverServices(unittest.TestCase):
+
     @classmethod
     def setUpClass(cls):
         cls._node = _make_node('test_map_saver')

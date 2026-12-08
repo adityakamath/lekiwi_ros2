@@ -57,6 +57,7 @@ def jpeg_compressed(msg, quality=95):
 
 
 class GeminiDepth(Node):
+
     def __init__(self):
         super().__init__('gemini2_depth')
         self.depth_pub = self.create_publisher(Image, 'gemini2/depth/image_raw', 1)

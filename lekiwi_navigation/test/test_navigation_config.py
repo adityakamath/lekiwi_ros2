@@ -45,6 +45,7 @@ def _show_arguments(package, launch_file):
 
 
 class TestNav2Yaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'nav2.yaml'))
 
@@ -105,6 +106,7 @@ class TestNav2Yaml:
 
 
 class TestSlamToolboxYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'slam_toolbox.yaml'))
 
@@ -127,6 +129,7 @@ class TestSlamToolboxYaml:
 
 
 class TestAmclYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'amcl.yaml'))
 
@@ -299,6 +302,7 @@ class TestCrossFileVelocityConsistency:
 
 
 class TestMapSaverYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'map_saver.yaml'))
 
@@ -311,6 +315,7 @@ class TestMapSaverYaml:
 
 
 class TestWaypointRecorderYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'waypoint_recorder.yaml'))
 
@@ -391,6 +396,7 @@ class TestSlamLaunchArgs:
 
 
 class TestEkfLaunchArgs:
+
     def test_expected_args_declared(self):
         output = _show_arguments('lekiwi_navigation', 'ekf.launch.py')
         for arg in ('fusion_mode', 'use_sim_time'):

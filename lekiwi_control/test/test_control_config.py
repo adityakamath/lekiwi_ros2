@@ -36,6 +36,7 @@ def _show_arguments(package, launch_file):
 
 
 class TestUrdfConfig:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_BASE, 'urdf_config.yaml'))
 
@@ -69,6 +70,7 @@ class TestUrdfConfig:
 
 
 class TestControlYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_BASE, 'control.yaml'))
 
@@ -101,6 +103,7 @@ class TestControlYaml:
 
 
 class TestTeleopYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_BASE, 'base_teleop.yaml'))
 
@@ -130,6 +133,7 @@ class TestTeleopYaml:
 
 
 class TestTogglesYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_BASE, 'toggles.yaml'))
 
@@ -158,6 +162,7 @@ class TestTogglesYaml:
 
 
 class TestTwistSwitchYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_BASE, 'twist_switch.yaml'))
 
@@ -182,6 +187,7 @@ class TestTwistSwitchYaml:
 
 
 class TestCollisionToggleYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_BASE, 'collision_toggle.yaml'))
 
@@ -202,6 +208,7 @@ class TestCollisionToggleYaml:
 
 
 class TestBno055DiagnosticsYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_BASE, 'bno055_diagnostics.yaml'))
 

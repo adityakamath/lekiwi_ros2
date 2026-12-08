@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 class TestVelocityLimits(unittest.TestCase):
+
     def derive(self, scales, offset=0):
         axes = {
             name: {'scale': scale, 'offset': offset}

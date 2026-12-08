@@ -187,6 +187,7 @@ class TestBoolToggleInitialState:
     """
 
     class _Client:
+
         def __init__(self, ready):
             self.ready, self.calls = ready, []
 

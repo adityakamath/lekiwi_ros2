@@ -42,6 +42,7 @@ class TestPhraseFilenameConsistency:
 
 
 class TestPhraseFor:
+
     def test_true_success_returns_configured_phrase(self, node):
         assert node._phrase_for('emergency_stop', True, True) == 'Emergency stop enabled'
 

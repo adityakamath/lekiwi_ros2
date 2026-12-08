@@ -57,6 +57,7 @@ def to_tof_frame(message, site_height, frame_id='tof_frame'):
 
 
 class TofPointCloud(Node):
+
     def __init__(self):
         super().__init__('tof_pointcloud')
         site_height = yaml.safe_load(

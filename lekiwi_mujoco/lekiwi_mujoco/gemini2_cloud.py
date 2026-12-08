@@ -48,6 +48,7 @@ def finite_cloud(message):
 
 
 class GeminiCloud(Node):
+
     def __init__(self):
         super().__init__('gemini2_cloud')
         self.rgb_pub = self.create_publisher(PointCloud2, 'gemini2/depth_registered/points', 5)

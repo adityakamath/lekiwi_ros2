@@ -38,6 +38,7 @@ def _write_phrases_yaml(tmp_path, phrases):
 
 
 class TestRenderMissing:
+
     def test_renders_missing_phrase_and_cleans_up_tempfile(self, tmp_path, monkeypatch):
         monkeypatch.setattr(render_phrases, '_ensure_voice_files', lambda voices_dir: None)
         monkeypatch.setattr('lekiwi_audio.tts.Synthesizer', _FakeSynthesizer)
@@ -72,6 +73,7 @@ class TestRenderMissing:
         monkeypatch.setattr(render_phrases, '_ensure_voice_files', lambda voices_dir: None)
 
         class _CountingSynthesizer(_FakeSynthesizer):
+
             def synthesize(self, text):
                 calls.append(text)
                 return super().synthesize(text)
@@ -89,6 +91,7 @@ class TestRenderMissing:
 
 
 class TestPruneOrphans:
+
     def test_removes_wav_with_no_matching_phrase(self, tmp_path):
         sounds_dir = tmp_path / 'sounds'
         sounds_dir.mkdir()

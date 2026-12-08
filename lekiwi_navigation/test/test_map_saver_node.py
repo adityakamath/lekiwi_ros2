@@ -25,6 +25,7 @@ def node():
 
 
 class TestSaveWatchdogGuard:
+
     def test_stale_gen_leaves_saving_state_untouched(self, node):
         node._save_generation = 2
         node._saving = True
@@ -43,6 +44,7 @@ class TestSaveWatchdogGuard:
 
 
 class TestOnSaveDoneGuard:
+
     def test_stale_gen_ignores_result_and_does_not_serialize(self, node):
         node._save_generation = 2
         future = MagicMock()
@@ -63,6 +65,7 @@ class TestOnSaveDoneGuard:
 
 
 class TestOnSerializeDoneGuard:
+
     def test_stale_gen_skips_starting_pose_and_clear(self, node):
         node._save_generation = 2
         node._save_starting_pose = MagicMock()
@@ -86,6 +89,7 @@ class TestOnSerializeDoneGuard:
 
 
 class TestStartingPoseFrames:
+
     def test_frames_default_to_the_unprefixed_names(self, node):
         assert node.get_parameter('map_frame').value == 'map'
         assert node.get_parameter('base_frame').value == 'base_footprint'

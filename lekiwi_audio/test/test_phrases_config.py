@@ -37,6 +37,7 @@ def _load_goal_status_phrases():
 
 
 class TestPhrasesConfig:
+
     def setup_method(self):
         self.services = _load_phrases()
 
@@ -72,6 +73,7 @@ class TestPhrasesConfig:
 
 
 class TestGoalStatusPhrases:
+
     def setup_method(self):
         self.goal_status = _load_goal_status_phrases()
 
@@ -90,6 +92,7 @@ class TestGoalStatusPhrases:
 
 
 class TestRenderedAudio:
+
     def setup_method(self):
         self.services = _load_phrases()
         self.phrases = {
