@@ -16,6 +16,7 @@ Simulation of the mobile base, tray and configured sensors, generated from the b
 | `lekiwi_mujoco/gemini2_depth.py`, `gemini2_cloud.py` | ROS helper nodes for the simulated Gemini 2: registered depth, and the optional colored cloud |
 | `lekiwi_mujoco/tof_pointcloud.py` | ROS helper node for the simulated ToF imager: rotates the plugin's cloud into `tof_frame` as `/tof/pointcloud` |
 | `lekiwi_mujoco/paths.py` | Locates the sibling packages' files, with `*_SHARE` environment overrides |
+| `lekiwi_mujoco/hardware_config.py` | Shared hardware-profile validation for launch files and model generation |
 | `config/` | Physics and servo parameters, ROS plugin configuration, camera rate, laser filters |
 | `mjcf/` | MJCF sources, the `scenes/` and the pre-built `lekiwi_base.xml` model |
 
@@ -178,7 +179,7 @@ sim.step(10, action=[1.0, 0.0, 0.0])  # normalized forward, lateral and yaw comm
 colcon build --packages-up-to lekiwi_bringup && . install/setup.bash
 ros2 launch lekiwi_bringup lekiwi.launch.py sim:=true mujoco_scene:=home   # full stack, headless
 ros2 launch lekiwi_control control.launch.py ros2_control_hardware_type:=mujoco \
-    mujoco_headless:=true use_sim_time:=true mujoco_scene:=home            # control only
+    mujoco_headless:=true mujoco_scene:=home                              # control only; simulation time is automatic
 ```
 
 For the lightest camera setup, keep the default `pointcloud:=false`, lower `camera_publish_rate` in the camera plugin YAML if needed, or use `enable_camera:=false` to remove all simulated camera processing while retaining camera geometry.
@@ -238,3 +239,8 @@ loading for these standalone tests:
 ```sh
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest test -q
 ```
+
+These are standalone model, geometry, dynamics and sensor-conversion checks. Live controller
+startup tests live in [`lekiwi_control/test/test_mock_control_launch.py`](../lekiwi_control/test/test_mock_control_launch.py).
+Keep ROS pytest plugins enabled when running the full workspace suite; the autoload override
+above applies only to standalone tests. See [Tests and lint](../README.md#tests-and-lint).

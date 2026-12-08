@@ -1,16 +1,18 @@
 """Cross-client behavior and single-instance regression checks."""
+
 from pathlib import Path
 
+from lekiwi_mujoco.simulation import Simulation
 import mujoco
 import numpy as np
 import pytest
 
-from lekiwi_mujoco.simulation import Simulation
-
 
 @pytest.fixture(scope='module')
 def model():
-    return mujoco.MjModel.from_xml_path(str(Path(__file__).resolve().parents[1] / 'mjcf/lekiwi_base.xml'))
+    return mujoco.MjModel.from_xml_path(
+        str(Path(__file__).resolve().parents[1] / 'mjcf/lekiwi_base.xml')
+    )
 
 
 def same(a, b):
@@ -23,7 +25,7 @@ def test_batching_reset_and_wheel_commands(model):
     a, b = Simulation(model), Simulation(model)
     a.reset()
     b.reset()
-    action = [.3, -.5, .2]
+    action = [0.3, -0.5, 0.2]
     a.step(20, action)
     for _ in range(20):
         b.step(action=action)
@@ -44,10 +46,10 @@ def test_invalid_execution_inputs(model):
     with pytest.raises(RuntimeError):
         sim.step()
     sim.reset(0)
-    for count in (-1, .5, True):
+    for count in (-1, 0.5, True):
         with pytest.raises(ValueError):
             sim.step(count)
-    for interval in (0, np.nan, .003):
+    for interval in (0, np.nan, 0.003):
         with pytest.raises(ValueError):
             sim.steps_for(interval)
     with pytest.raises(ValueError):

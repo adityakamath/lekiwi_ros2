@@ -8,11 +8,18 @@ Launch tests: validate argument declarations using `ros2 launch --show-arguments
 
 import importlib.util
 import os
+from pathlib import Path
 import subprocess
 
 import pytest
 import yaml
-from lekiwi_navigation.util_velocity_limits import velocity_overrides
+
+_spec = importlib.util.spec_from_file_location(
+    'nav2_launch_config', Path(__file__).parents[1] / 'launch/nav2.launch.py'
+)
+_nav2_launch = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_nav2_launch)
+velocity_overrides = _nav2_launch.velocity_overrides
 
 _PKG_SRC = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 _CFG_NAV2 = os.path.join(_PKG_SRC, 'config', 'nav2')
@@ -27,21 +34,33 @@ def _load(path):
 def _show_arguments(package, launch_file):
     result = subprocess.run(
         ['ros2', 'launch', '--show-arguments', package, launch_file],
-        capture_output=True, text=True, timeout=30,
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     return result.stdout + result.stderr
 
 
 # ── nav2.yaml ────────────────────────────────────────────────────────────────
 
+
 class TestNav2Yaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'nav2.yaml'))
 
     def test_required_top_level_keys(self):
-        for key in ('bt_navigator', 'controller_server', 'planner_server',
-                    'behavior_server', 'velocity_smoother', 'collision_monitor',
-                    'local_costmap', 'global_costmap', 'waypoint_follower'):
+        for key in (
+            'bt_navigator',
+            'controller_server',
+            'planner_server',
+            'behavior_server',
+            'velocity_smoother',
+            'collision_monitor',
+            'local_costmap',
+            'global_costmap',
+            'waypoint_follower',
+        ):
             assert f'/**/{key}' in self.cfg, f"Missing top-level key '{key}' in nav2.yaml"
 
     def test_controller_frequency_positive(self):
@@ -57,11 +76,15 @@ class TestNav2Yaml:
         smoother = self.cfg['/**/velocity_smoother']['ros__parameters']
         assert not {'vx_max', 'vx_min', 'vy_max', 'vy_min', 'wz_max', 'wz_min'} & mppi.keys()
         assert not {'max_velocity', 'min_velocity'} & smoother.keys()
-        assert 'max_rotational_vel' in self.cfg['/**/behavior_server']['ros__parameters'], 'the spin speed is set here and capped by the teleop limit at launch'
+        assert (
+            'max_rotational_vel' in self.cfg['/**/behavior_server']['ros__parameters']
+        ), 'the spin speed is set here and capped by the teleop limit at launch'
 
     def test_robot_radius_set(self):
         local = self.cfg['/**/local_costmap']['local_costmap']['ros__parameters']['robot_radius']
-        global_ = self.cfg['/**/global_costmap']['global_costmap']['ros__parameters']['robot_radius']
+        global_ = self.cfg['/**/global_costmap']['global_costmap']['ros__parameters'][
+            'robot_radius'
+        ]
         assert local > 0 and global_ > 0
 
     def test_inflation_covers_the_circular_robot(self):
@@ -81,7 +104,9 @@ class TestNav2Yaml:
 
 # ── slam_toolbox.yaml ─────────────────────────────────────────────────────────
 
+
 class TestSlamToolboxYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'slam_toolbox.yaml'))
 
@@ -102,7 +127,9 @@ class TestSlamToolboxYaml:
 
 # ── amcl.yaml ────────────────────────────────────────────────────────────────
 
+
 class TestAmclYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'amcl.yaml'))
 
@@ -111,7 +138,7 @@ class TestAmclYaml:
 
     def test_omni_motion_model(self):
         model = self.cfg['/**/amcl']['ros__parameters']['robot_model_type']
-        assert 'Omni' in model, "AMCL must use OmniMotionModel for holonomic robot"
+        assert 'Omni' in model, 'AMCL must use OmniMotionModel for holonomic robot'
 
     def test_max_particles_positive(self):
         assert self.cfg['/**/amcl']['ros__parameters']['max_particles'] > 0
@@ -125,6 +152,7 @@ class TestAmclYaml:
 
 # ── EKF configs ──────────────────────────────────────────────────────────────
 
+
 class TestEkfYaml:
     """Tests run against all three EKF config variants."""
 
@@ -133,7 +161,8 @@ class TestEkfYaml:
         return _load(os.path.join(_CFG_RL, request.param))
 
     def test_ekf_counts_its_output_for_diagnostics(self, cfg):
-        # robot_localization creates the frequency check either way but only counts when this is true.
+        # robot_localization creates the frequency check either way but only counts when this
+        # is true.
         assert cfg['/**/ekf_node']['ros__parameters']['print_diagnostics'] is True
 
     def test_ekf_node_section_present(self, cfg):
@@ -164,21 +193,22 @@ class TestEkfBaseYaml:
 
     def test_odom0_and_imu0_both_present(self):
         params = self.cfg['/**/ekf_node']['ros__parameters']
-        assert 'odom0' in params, "ekf.yaml must fuse wheel odom (odom0)"
-        assert 'imu0' in params, "ekf.yaml must fuse IMU (imu0)"
+        assert 'odom0' in params, 'ekf.yaml must fuse wheel odom (odom0)'
+        assert 'imu0' in params, 'ekf.yaml must fuse IMU (imu0)'
 
     def test_odom0_fuses_velocities_not_position(self):
         """Wheel odom should contribute vx/vy but not absolute position."""
         config = self.cfg['/**/ekf_node']['ros__parameters']['odom0_config']
         # Indices 0-2 are x/y/z position - must be false for odometry-only fusion.
-        assert config[0] is False and config[1] is False, \
-            "ekf.yaml odom0 should not fuse absolute position"
+        assert (
+            config[0] is False and config[1] is False
+        ), 'ekf.yaml odom0 should not fuse absolute position'
         # Indices 6-7 are vx/vy - must be true.
-        assert config[6] is True and config[7] is True, \
-            "ekf.yaml odom0 must fuse vx and vy"
+        assert config[6] is True and config[7] is True, 'ekf.yaml odom0 must fuse vx and vy'
 
 
 # ── EKF isolation ─────────────────────────────────────────────────────────────
+
 
 class TestEkfImuYaml:
     """ekf_imu.yaml (IMU only) must NOT fuse wheel odometry."""
@@ -187,12 +217,14 @@ class TestEkfImuYaml:
         self.cfg = _load(os.path.join(_CFG_RL, 'ekf_imu.yaml'))
 
     def test_no_odom0_source(self):
-        assert 'odom0' not in self.cfg['/**/ekf_node']['ros__parameters'], \
-            "ekf_imu.yaml must not fuse wheel odometry (odom0)"
+        assert (
+            'odom0' not in self.cfg['/**/ekf_node']['ros__parameters']
+        ), 'ekf_imu.yaml must not fuse wheel odometry (odom0)'
 
     def test_imu0_present(self):
-        assert 'imu0' in self.cfg['/**/ekf_node']['ros__parameters'], \
-            "ekf_imu.yaml must fuse IMU (imu0)"
+        assert (
+            'imu0' in self.cfg['/**/ekf_node']['ros__parameters']
+        ), 'ekf_imu.yaml must fuse IMU (imu0)'
 
 
 class TestEkfOdomYaml:
@@ -202,33 +234,46 @@ class TestEkfOdomYaml:
         self.cfg = _load(os.path.join(_CFG_RL, 'ekf_odom.yaml'))
 
     def test_no_imu0_source(self):
-        assert 'imu0' not in self.cfg['/**/ekf_node']['ros__parameters'], \
-            "ekf_odom.yaml must not fuse IMU (imu0)"
+        assert (
+            'imu0' not in self.cfg['/**/ekf_node']['ros__parameters']
+        ), 'ekf_odom.yaml must not fuse IMU (imu0)'
 
     def test_odom0_present(self):
-        assert 'odom0' in self.cfg['/**/ekf_node']['ros__parameters'], \
-            "ekf_odom.yaml must fuse wheel odometry (odom0)"
+        assert (
+            'odom0' in self.cfg['/**/ekf_node']['ros__parameters']
+        ), 'ekf_odom.yaml must fuse wheel odometry (odom0)'
 
 
 # ── Cross-file velocity limit consistency ─────────────────────────────────────
 
+
 class TestCrossFileVelocityConsistency:
     """
-    The base's speed limits are joy_teleop's axis scales (lekiwi_control/config/base_teleop.yaml);
-    the controller enforces none, so launch derives Nav2 limits from them. Acceleration limits live in
-    nav2.yaml only.
+    Check speed limits against the joystick axis scales.
+
+    The base's speed limits are joy_teleop's axis scales
+    (lekiwi_control/config/base_teleop.yaml); the controller enforces none, so launch derives
+    Nav2 limits from them.
+
+    Acceleration limits live in nav2.yaml only.
     """
 
     def setup_method(self):
-        self.overrides = velocity_overrides(os.path.join(
-            _PKG_SRC, '..', 'lekiwi_control', 'config', 'base_teleop.yaml'))
+        self.overrides = velocity_overrides(
+            os.path.join(_PKG_SRC, '..', 'lekiwi_control', 'config', 'base_teleop.yaml')
+        )
         # lekiwi_navigation lives at src/lekiwi_ros2/lekiwi_navigation;
         # lekiwi_control lives at src/lekiwi_ros2/lekiwi_control - same monorepo.
-        teleop = _load(os.path.normpath(os.path.join(
-            _PKG_SRC, '..', 'lekiwi_control', 'config', 'base_teleop.yaml')))
+        teleop = _load(
+            os.path.normpath(
+                os.path.join(_PKG_SRC, '..', 'lekiwi_control', 'config', 'base_teleop.yaml')
+            )
+        )
         axes = teleop['/**/joy_teleop']['ros__parameters']['teleop']['axis_mappings']
-        self.limits = [abs(axes[name]['scale']) for name in
-                       ('twist-linear-x', 'twist-linear-y', 'twist-angular-z')]
+        self.limits = [
+            abs(axes[name]['scale'])
+            for name in ('twist-linear-x', 'twist-linear-y', 'twist-angular-z')
+        ]
 
     def test_behavior_server_rotation_limit_matches_teleop(self):
         bs = self.overrides['behavior_server']
@@ -237,9 +282,11 @@ class TestCrossFileVelocityConsistency:
     def test_the_shipped_spin_cap_is_applied_and_never_exceeds_the_teleop_limit(self):
         with_cap = velocity_overrides(
             os.path.join(_PKG_SRC, '..', 'lekiwi_control', 'config', 'base_teleop.yaml'),
-            os.path.join(_PKG_SRC, 'config', 'nav2', 'nav2.yaml'))
-        cap = _load(os.path.join(_PKG_SRC, 'config', 'nav2', 'nav2.yaml'))[
-            '/**/behavior_server']['ros__parameters']['max_rotational_vel']
+            os.path.join(_PKG_SRC, 'config', 'nav2', 'nav2.yaml'),
+        )
+        cap = _load(os.path.join(_PKG_SRC, 'config', 'nav2', 'nav2.yaml'))['/**/behavior_server'][
+            'ros__parameters'
+        ]['max_rotational_vel']
         assert 0 < cap <= self.limits[2]
         assert with_cap['behavior_server']['max_rotational_vel'] == cap
 
@@ -253,7 +300,9 @@ class TestCrossFileVelocityConsistency:
 # collision_toggle.yaml moved to lekiwi_control/config/ - its node now runs inside
 # lekiwi_control's control_support_node, not here. See test_control_config.py.
 
+
 class TestMapSaverYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'map_saver.yaml'))
 
@@ -266,6 +315,7 @@ class TestMapSaverYaml:
 
 
 class TestWaypointRecorderYaml:
+
     def setup_method(self):
         self.cfg = _load(os.path.join(_CFG_NAV2, 'waypoint_recorder.yaml'))
 
@@ -274,7 +324,13 @@ class TestWaypointRecorderYaml:
 
     def test_required_keys_present(self):
         params = self.cfg['/**/waypoint_recorder_node']['ros__parameters']
-        for key in ('number_of_loops', 'frame_id', 'marker_topic', 'diagnostics_topic', 'max_retries'):
+        for key in (
+            'number_of_loops',
+            'frame_id',
+            'marker_topic',
+            'diagnostics_topic',
+            'max_retries',
+        ):
             assert key in params, f"Missing key '{key}' in waypoint_recorder.yaml"
 
     def test_frame_id_is_map(self):
@@ -293,9 +349,15 @@ class TestWaypointRecorderYaml:
 
 # ── nav2.launch.py argument surface ──────────────────────────────────────────
 
+
 class TestNav2LaunchArgs:
     EXPECTED_ARGS = [
-        'params_file', 'map_name', 'use_sim_time', 'autostart', 'log_level', 'diagnostics',
+        'params_file',
+        'map_name',
+        'use_sim_time',
+        'autostart',
+        'log_level',
+        'diagnostics',
         'wp_loops',
     ]
 
@@ -307,8 +369,16 @@ class TestNav2LaunchArgs:
 
 # ── navigation.launch.py and slam.launch.py argument surface ─────────────────
 
+
 class TestNavigationLaunchArgs:
-    EXPECTED_ARGS = ['fusion_mode', 'mission', 'map_name', 'use_sim_time', 'diagnostics', 'wp_loops']
+    EXPECTED_ARGS = [
+        'fusion_mode',
+        'mission',
+        'map_name',
+        'use_sim_time',
+        'diagnostics',
+        'wp_loops',
+    ]
 
     def test_expected_args_declared(self):
         output = _show_arguments('lekiwi_navigation', 'navigation.launch.py')
@@ -326,6 +396,7 @@ class TestSlamLaunchArgs:
 
 
 class TestEkfLaunchArgs:
+
     def test_expected_args_declared(self):
         output = _show_arguments('lekiwi_navigation', 'ekf.launch.py')
         for arg in ('fusion_mode', 'use_sim_time'):
@@ -340,7 +411,9 @@ def test_nav2_servers_read_the_ekf_odometry():
 
 
 def _launch_module(name):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(_PKG_SRC, 'launch', f'{name}.launch.py'))
+    spec = importlib.util.spec_from_file_location(
+        name, os.path.join(_PKG_SRC, 'launch', f'{name}.launch.py')
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -374,21 +447,32 @@ def test_slam_returns_posegraph_stem_and_pose(tmp_path):
     assert result == ('slam', str(room / 'other'), [1.0, 2.5, 0.0])
 
 
-@pytest.mark.parametrize('mission, map_name, message', [
-    ('bogus', '', 'Unknown mission'),
-    ('slam', '', 'requires map_name'),
-    ('amcl', '', 'requires map_name'),
-    ('slam', 'missing', 'No .posegraph file'),
-    ('amcl', 'missing', 'No map .yaml file'),
-])
+@pytest.mark.parametrize(
+    'mission, map_name, message',
+    [
+        ('bogus', '', 'Unknown mission'),
+        ('slam', '', 'requires map_name'),
+        ('amcl', '', 'requires map_name'),
+        ('slam', 'missing', 'No .posegraph file'),
+        ('amcl', 'missing', 'No map .yaml file'),
+    ],
+)
 def test_mission_that_cannot_start(tmp_path, mission, map_name, message):
     with pytest.raises(RuntimeError, match=message):
         _launch_module('slam').check_mission(mission, map_name, str(tmp_path))
 
 
-@pytest.mark.parametrize('text', [
-    'x: [1.0\n', 'x: 1.0\ny: 2.0\n', '', 'x: a\ny: 2\ntheta: 0\n', 'x: .nan\ny: 2\ntheta: 0\n',
-], ids=['syntax', 'missing_key', 'empty', 'not_a_number', 'nan'])
+@pytest.mark.parametrize(
+    'text',
+    [
+        'x: [1.0\n',
+        'x: 1.0\ny: 2.0\n',
+        '',
+        'x: a\ny: 2\ntheta: 0\n',
+        'x: .nan\ny: 2\ntheta: 0\n',
+    ],
+    ids=['syntax', 'missing_key', 'empty', 'not_a_number', 'nan'],
+)
 @pytest.mark.parametrize('mission', ['slam', 'amcl'])
 def test_corrupt_starting_pose(tmp_path, mission, text):
     room = _map_dir(tmp_path, 'map.yaml', 'map.posegraph')

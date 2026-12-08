@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Inspect an existing LeKiwi MJCF in MuJoCo's passive native viewer.
+"""
+Inspect an existing LeKiwi MJCF in MuJoCo's passive native viewer.
 
 On macOS run with mjpython. No waypoint follower or ROS controller is included.
 
@@ -8,30 +9,30 @@ run from this package's root dir (-m puts the cwd on sys.path). After `pip insta
 (or a colcon build), the same tool is also `mujoco_preview` on PATH / `ros2 run lekiwi_mujoco
 mujoco_preview`.
 """
+
 import argparse
 from collections import deque
 import json
 import math
 from pathlib import Path
 from queue import SimpleQueue
+from tempfile import TemporaryDirectory
 from threading import Lock
 import time
-from tempfile import TemporaryDirectory
-
-from lekiwi_mujoco.build_mujoco_models import build
-from lekiwi_mujoco.simulation import RobotControl, Simulation
 
 import glfw
+from lekiwi_mujoco.build_mujoco_models import build
+from lekiwi_mujoco.paths import package_share
+from lekiwi_mujoco.simulation import RobotControl, Simulation
 import mujoco
 import mujoco.viewer
-
-from lekiwi_mujoco.paths import package_share
 
 PACKAGE = package_share('lekiwi_mujoco')
 
 
 class Trail:
     """Bounded visual-only XY trail for the flat scene; never adds physics bodies."""
+
     def __init__(self):
         self.points = deque(maxlen=1000)
 
@@ -39,8 +40,8 @@ class Trail:
         self.points.clear()
 
     def draw(self, scene, position):
-        point = (float(position[0]), float(position[1]), .003)
-        if not self.points or math.dist(point, self.points[-1]) >= .01:
+        point = (float(position[0]), float(position[1]), 0.003)
+        if not self.points or math.dist(point, self.points[-1]) >= 0.01:
             self.points.append(point)
         scene.ngeom = 0
         points = list(self.points)
@@ -48,14 +49,21 @@ class Trail:
             if scene.ngeom == scene.maxgeom:
                 break
             geom = scene.geoms[scene.ngeom]
-            mujoco.mjv_initGeom(geom, mujoco.mjtGeom.mjGEOM_LINE, [0, 0, 0],
-                               [0, 0, 0], [1, 0, 0, 0, 1, 0, 0, 0, 1], [.1, .85, 1., 1.])
-            mujoco.mjv_connector(geom, mujoco.mjtGeom.mjGEOM_LINE, 2., start, end)
+            mujoco.mjv_initGeom(
+                geom,
+                mujoco.mjtGeom.mjGEOM_LINE,
+                [0, 0, 0],
+                [0, 0, 0],
+                [1, 0, 0, 0, 1, 0, 0, 0, 1],
+                [0.1, 0.85, 1.0, 1.0],
+            )
+            mujoco.mjv_connector(geom, mujoco.mjtGeom.mjGEOM_LINE, 2.0, start, end)
             scene.ngeom += 1
 
 
 class KeyboardControl:
     """Compute commands from held keys, independent of keyboard repeat settings."""
+
     def __init__(self, model, control=None):
         self.model = model
         self.control = control or RobotControl(model)
@@ -74,10 +82,15 @@ class KeyboardControl:
         self.active = False
 
     def set_estop(self, data, active):
-        """Match the real robot's emergency stop: torque disabled on every motor via
-        mjDSBL_ACTUATION, same as sts_hardware_interface's real EnableTorque(motor, 0)
-        and mujoco_ros2_plugins/EmergencyStopPlugin. Wheels drift/coast
-        freely rather than locking or holding."""
+        """
+        Disable motor torque to match the real robot's emergency stop.
+
+        Match the real robot's emergency stop: torque disabled on every motor via
+        mjDSBL_ACTUATION, same as sts_hardware_interface's real EnableTorque(motor, 0) and
+        mujoco_ros2_plugins/EmergencyStopPlugin.
+
+        Wheels drift/coast freely rather than locking or holding.
+        """
         self.estop = active
         if active:
             self.model.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_ACTUATION
@@ -97,14 +110,23 @@ class KeyboardControl:
 
 
 class HeldKeys:
-    """Attach GLFW press/release callbacks on the viewer's own UI thread.
-
-    The passive callback bootstraps access to its window on the first key press.
-    Unbound keys and focus notifications are forwarded to MuJoCo's callbacks.
     """
-    BOUND = {glfw.KEY_UP, glfw.KEY_DOWN, glfw.KEY_LEFT, glfw.KEY_RIGHT,
-             glfw.KEY_LEFT_SHIFT, glfw.KEY_RIGHT_SHIFT,
-             glfw.KEY_SPACE, *map(ord, 'XP')}
+    Attach GLFW press/release callbacks on the viewer's own UI thread.
+
+    The passive callback bootstraps access to its window on the first key press. Unbound keys
+    and focus notifications are forwarded to MuJoCo's callbacks.
+    """
+
+    BOUND = {
+        glfw.KEY_UP,
+        glfw.KEY_DOWN,
+        glfw.KEY_LEFT,
+        glfw.KEY_RIGHT,
+        glfw.KEY_LEFT_SHIFT,
+        glfw.KEY_RIGHT_SHIFT,
+        glfw.KEY_SPACE,
+        *map(ord, 'XP'),
+    }
 
     def __init__(self):
         self.lock = Lock()
@@ -178,17 +200,37 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--control-package', type=Path)
     parser.add_argument('--description-package', type=Path)
-    parser.add_argument('--scene', default='flat', help='flat, arena, home (apartment), maze, none, or scene MJCF path')
-    parser.add_argument('--model', type=Path, help='Use an explicit prebuilt XML and its embedded limits instead of regenerating')
-    parser.add_argument('--island-colors', action='store_true', help='Debug constraint islands instead of displaying robot materials')
+    parser.add_argument(
+        '--scene',
+        default='flat',
+        help='flat, arena, home (apartment), maze, none, or scene MJCF path',
+    )
+    parser.add_argument(
+        '--model',
+        type=Path,
+        help='Use an explicit prebuilt XML and its embedded limits instead of regenerating',
+    )
+    parser.add_argument(
+        '--island-colors',
+        action='store_true',
+        help='Debug constraint islands instead of displaying robot materials',
+    )
     parser.add_argument('--telemetry', type=Path, help='Optional live model-state JSON')
     args = parser.parse_args()
     filename = 'lekiwi_base.xml'
     # Keep generated files alive for the viewer lifetime; mesh paths are absolute.
     generated = TemporaryDirectory(prefix='lekiwi_preview_') if args.model is None else None
-    path = (args.model.resolve() if args.model else
-            build(Path(generated.name) / filename, absolute=True, scene=args.scene, control_dir=args.control_package,
-                  description_dir=args.description_package))
+    path = (
+        args.model.resolve()
+        if args.model
+        else build(
+            Path(generated.name) / filename,
+            absolute=True,
+            scene=args.scene,
+            control_dir=args.control_package,
+            description_dir=args.description_package,
+        )
+    )
     model = mujoco.MjModel.from_xml_path(str(path))
     simulation = Simulation(model)
     simulation.reset()
@@ -203,7 +245,7 @@ def main():
         args.telemetry.parent.mkdir(parents=True, exist_ok=True)
     with mujoco.viewer.launch_passive(model, data, key_callback=keys.bootstrap) as viewer:
         with viewer.lock():
-            viewer.cam.lookat[:] = data.xpos[simulation.robot.base] + [0, 0, .18]
+            viewer.cam.lookat[:] = data.xpos[simulation.robot.base] + [0, 0, 0.18]
             viewer.cam.distance = 1.25
             viewer.cam.azimuth = 135
             viewer.cam.elevation = -22
@@ -227,7 +269,9 @@ def main():
                         keyboard.stop(data)
                         simulation.stop()
                     elif key in (ord('X'), ord('x')):
-                        keyboard.set_estop(data, False)  # release first, or reset()'s settle step can't move the joints
+                        keyboard.set_estop(
+                            data, False
+                        )  # release first, or reset()'s settle step can't move the joints
                         keyboard.stop(data)
                         simulation.stop()
                         keys.clear()
@@ -247,21 +291,37 @@ def main():
                 trail.draw(viewer.user_scn, data.xpos[simulation.robot.base])
                 info = simulation.info()
                 scan = simulation.scan()
-                state = {'model': str(path), 'sim_time': info['sim_time'],
-                         'paused': paused, 'estop': keyboard.estop, 'contacts': info['contacts'],
-                         'island_colors': bool(viewer.opt.flags[mujoco.mjtVisFlag.mjVIS_ISLAND]),
-                         'warnings': info['warning_count'],
-                         'held_keys': sorted(keys.snapshot()),
-                         'actuators': {model.actuator(i).name: float(data.ctrl[i])
-                                       for i in range(model.nu)},
-                         'scan': None if scan is None else scan.tolist()}
+                state = {
+                    'model': str(path),
+                    'sim_time': info['sim_time'],
+                    'paused': paused,
+                    'estop': keyboard.estop,
+                    'contacts': info['contacts'],
+                    'island_colors': bool(viewer.opt.flags[mujoco.mjtVisFlag.mjVIS_ISLAND]),
+                    'warnings': info['warning_count'],
+                    'held_keys': sorted(keys.snapshot()),
+                    'actuators': {
+                        model.actuator(i).name: float(data.ctrl[i]) for i in range(model.nu)
+                    },
+                    'scan': None if scan is None else scan.tolist(),
+                }
                 status = 'E-STOP' if keyboard.estop else ('Paused' if paused else 'Running')
-            viewer.set_texts([
-                (mujoco.mjtFontScale.mjFONTSCALE_150, mujoco.mjtGridPos.mjGRID_TOPLEFT,
-                 STATUS_LABELS, f'{path.stem}\n{data.time:.1f} s\n{status}'),
-                (mujoco.mjtFontScale.mjFONTSCALE_150, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT,
-                 control_labels, control_values),
-            ])
+            viewer.set_texts(
+                [
+                    (
+                        mujoco.mjtFontScale.mjFONTSCALE_150,
+                        mujoco.mjtGridPos.mjGRID_TOPLEFT,
+                        STATUS_LABELS,
+                        f'{path.stem}\n{data.time:.1f} s\n{status}',
+                    ),
+                    (
+                        mujoco.mjtFontScale.mjFONTSCALE_150,
+                        mujoco.mjtGridPos.mjGRID_BOTTOMLEFT,
+                        control_labels,
+                        control_values,
+                    ),
+                ]
+            )
             viewer.sync()
             if args.telemetry and frames % 30 == 0:
                 args.telemetry.write_text(json.dumps(state, indent=2))

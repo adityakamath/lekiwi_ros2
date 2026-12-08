@@ -17,22 +17,25 @@ instead of blindly trusting initial_state. If the target isn't configured that w
 subscription simply never receives anything and initial_state is used as before - a silent,
 safe fallback, not a failure.
 
-Parameters:
+Parameters
+----------
     toggles                   string[]  Names of toggles to create (each is a namespace below)
     <name>.trigger_service    string    Service this node exposes (std_srvs/srv/Trigger)
     <name>.target_service     string    Service this node calls (std_srvs/srv/SetBool)
     <name>.initial_state      bool      Assumed starting state, used until a real state event
                                          arrives (default: false)
+
 """
 
 import signal
+
 import rclpy
-from rclpy.signals import SignalHandlerOptions
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.duration import Duration
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, LivelinessPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.signals import SignalHandlerOptions
 from service_msgs.msg import ServiceEventInfo
 from std_srvs.srv import SetBool, SetBool_Event, Trigger
 
@@ -49,8 +52,8 @@ STATE_SERVICE_QOS = QoSProfile(
 )
 
 
-INITIAL_STATE_POLL_S = 1.0     # how often to check whether the target service is up
-INITIAL_STATE_MAX_TRIES = 30   # give up after ~30 s (target never came up)
+INITIAL_STATE_POLL_S = 1.0  # how often to check whether the target service is up
+INITIAL_STATE_MAX_TRIES = 30  # give up after ~30 s (target never came up)
 
 
 class BoolToggle:
@@ -77,7 +80,11 @@ class BoolToggle:
         )
         # rclpy accepts async service callbacks at runtime; create_service's stub only
         # declares the sync signature.
-        node.create_service(Trigger, trigger_service, self._handle_trigger)  # pyright: ignore[reportArgumentType]
+        node.create_service(
+            Trigger,
+            trigger_service,
+            self._handle_trigger,  # pyright: ignore[reportArgumentType]
+        )
 
         # (client_gid, sequence_number) -> request value, populated on REQUEST_RECEIVED and
         # consumed on RESPONSE_SENT - same correlation lekiwi_audio's indicator_node uses.
@@ -89,7 +96,8 @@ class BoolToggle:
             STATE_SERVICE_QOS,
         )
 
-        # Call the target once with initial_state if nothing has called it, so its state is readable from introspection.
+        # Call the target once with initial_state if nothing has called it, so its state is
+        # readable from introspection.
         self._synced = False
         self._initial_sent = False
         self._initial_tries = 0
@@ -101,11 +109,19 @@ class BoolToggle:
         )
 
     def _publish_initial_state(self) -> None:
-        """Send initial_state to the target once it is up, unless an event shows it was already set."""
+        """
+        Send the initial state unless an event has already established it.
+
+        Send initial_state to the target once it is up, unless an event shows it was already
+        set.
+        """
         if self._synced or self._initial_sent or self._initial_tries >= INITIAL_STATE_MAX_TRIES:
             self._initial_timer.cancel()
             if not (self._synced or self._initial_sent):
-                self._node.get_logger().warn(f"toggle '{self._name}': {self._target_service} never came up; initial state not sent")
+                self._node.get_logger().warn(
+                    f"toggle '{self._name}': {self._target_service} never came up; "
+                    'initial state not sent'
+                )
             return
         self._initial_tries += 1
         if not self._client.service_is_ready():
@@ -120,9 +136,14 @@ class BoolToggle:
         """Log the outcome of the initial-state call."""
         result = future.result()
         if result is not None and result.success:
-            self._node.get_logger().info(f"toggle '{self._name}': announced initial state {self._target_service}={self._active}")
+            self._node.get_logger().info(
+                f"toggle '{self._name}': announced initial state "
+                f'{self._target_service}={self._active}'
+            )
         else:
-            self._node.get_logger().error(f"toggle '{self._name}': initial state rejected by {self._target_service}")
+            self._node.get_logger().error(
+                f"toggle '{self._name}': initial state rejected by {self._target_service}"
+            )
 
     def _on_target_service_event(self, msg: SetBool_Event) -> None:
         """Sync _active to every successful call to target_service, from any caller."""
@@ -133,7 +154,8 @@ class BoolToggle:
             if msg.request:
                 # generated service-event messages are plain lists at runtime; the stub
                 # infers a non-indexable Set from the setter's isinstance narrowing.
-                self._pending_target_calls[key] = msg.request[0].data  # pyright: ignore[reportIndexIssue]
+                requested_state = msg.request[0].data  # pyright: ignore[reportIndexIssue]
+                self._pending_target_calls[key] = requested_state
             if len(self._pending_target_calls) > 16:  # defensive cap, shouldn't normally fill
                 self._pending_target_calls.pop(next(iter(self._pending_target_calls)), None)
             return
@@ -220,9 +242,7 @@ class BoolToggleNode(Node):
             initial_state = self.get_parameter(f'{name}.initial_state').value
 
             if not trigger_service or not target_service:
-                raise ValueError(
-                    f"toggle '{name}' is missing trigger_service or target_service"
-                )
+                raise ValueError(f"toggle '{name}' is missing trigger_service or target_service")
 
             self._toggles.append(
                 BoolToggle(self, name, trigger_service, target_service, initial_state)
@@ -233,8 +253,13 @@ class BoolToggleNode(Node):
 
 
 def main(args=None):
-    """Initialize rclpy, spin BoolToggleNode, and shut down cleanly."""
-    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    """
+    Initialize ROS, spin the support nodes and shut down cleanly.
+
+    Initialize rclpy, spin BoolToggleNode, and shut down cleanly.
+    """
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is
+    # destroyed.
     stop = []
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.append(True))

@@ -204,7 +204,13 @@ Look for `orbbec_camera`, `slam_toolbox`, `nav2_container` (all the Nav2 nodes w
 pytest test -q
 ```
 
-The tests check launch arguments, hardware-profile forwarding, the LiDAR, IMU and battery switches, navigation and real battery startup, camera processing and explicit LiDAR filter paths without starting hardware drivers.
+The tests inspect launch arguments, profile forwarding, namespaces, LiDAR/IMU/battery selection,
+navigation and battery startup wiring, camera processing and explicit LiDAR filter paths without
+starting physical drivers. `test/launch_snapshot.py` is test support only and uses the public ROS
+parameter-file API. Boolean launch options use ROS launch conditions (`true`/`false` or `1`/`0`);
+invalid values fail during launch setup. See [Tests and lint](../README.md#tests-and-lint) for the
+workspace setup and lint commands, and [control tests](../lekiwi_control/README.md#tests) for live
+mock/simulator startup coverage.
 
 Configure robot composition only in
 [`config/hardware.yaml`](config/hardware.yaml).

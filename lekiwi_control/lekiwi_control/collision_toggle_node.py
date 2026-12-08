@@ -6,21 +6,23 @@ Watches one /joy button: while held, disables collision_monitor's FootprintAppro
 via rcl_interfaces/srv/SetParameters; on release, re-enables it. Momentary, not a toggle - it
 can't be left disabled by accident.
 
-Parameters:
+Parameters
+----------
     button          int     /joy button index to watch (default: 10 = R1)
     target_node     string  Node to call set_parameters on (default: /collision_monitor)
     parameter_name  string  Parameter to disable on press / re-enable on release
                             (default: FootprintApproach.enabled)
+
 """
 
 import signal
-import rclpy
-from rclpy.executors import SingleThreadedExecutor
-from rclpy.signals import SignalHandlerOptions
-from rclpy.node import Node
-from rclpy.parameter import Parameter
 
 from rcl_interfaces.srv import SetParameters
+import rclpy
+from rclpy.executors import SingleThreadedExecutor
+from rclpy.node import Node
+from rclpy.parameter import Parameter
+from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import Joy
 
 
@@ -100,8 +102,13 @@ class CollisionToggleNode(Node):
 
 
 def main(args=None):
-    """Initialize rclpy, spin CollisionToggleNode, and shut down cleanly."""
-    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    """
+    Initialize ROS, spin the support nodes and shut down cleanly.
+
+    Initialize rclpy, spin CollisionToggleNode, and shut down cleanly.
+    """
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is
+    # destroyed.
     stop = []
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.append(True))

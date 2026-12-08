@@ -1,11 +1,20 @@
 """Shared optional-hardware configuration for bringup, control and model generation."""
+
 from pathlib import Path
 
+from lekiwi_mujoco.paths import package_share
 import yaml
 
-from lekiwi_mujoco.paths import package_share
-
-HARDWARE_GROUPS = ('lidar', 'imu', 'battery_monitor', 'respeaker', 'vl53l5cx', 'gemini2', 'shelf', 'rpi5')
+HARDWARE_GROUPS = (
+    'lidar',
+    'imu',
+    'battery_monitor',
+    'respeaker',
+    'vl53l5cx',
+    'gemini2',
+    'shelf',
+    'rpi5',
+)
 HARDWARE_DEFAULTS = dict.fromkeys(HARDWARE_GROUPS, True)
 
 

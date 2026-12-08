@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
 """Editable planar target with explicit SetBool submission to Nav2."""
 
-import signal
 import math
+import signal
 
 from action_msgs.msg import GoalStatus
-from nav2_msgs.action import NavigateToPose
-from rclpy.action import ActionClient
-from rclpy.signals import SignalHandlerOptions
-from rclpy._rclpy_pybind11.service_introspection import ServiceIntrospectionState
-
 from geometry_msgs.msg import PoseStamped, TransformStamped, TwistStamped
+from nav2_msgs.action import NavigateToPose
 import rclpy
+from rclpy.action import ActionClient
 from rclpy.duration import Duration
 from rclpy.event_handler import SubscriptionEventCallbacks
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_services_default
+from rclpy.qos import DurabilityPolicy, qos_profile_services_default, QoSProfile, ReliabilityPolicy
+from rclpy.service_introspection import ServiceIntrospectionState
+from rclpy.signals import SignalHandlerOptions
 from rclpy.time import Time
 from service_msgs.msg import ServiceEventInfo
 from std_msgs.msg import String
@@ -31,11 +30,17 @@ class Nav2TargetNode(Node):
     def __init__(self):
         super().__init__('nav2_target_node')
         defaults = {
-            'map_frame': 'map', 'base_frame': 'base_footprint',
-            'target_frame': 'nav2_target', 'teleop_topic': 'cmd_vel_teleop',
-            'mode_service': 'twist_switch', 'publish_rate': 30.0,
-            'command_timeout': 0.2, 'max_dt': 0.1, 'marker_scale': 0.05,
-            'translation_scale': 2.0, 'rotation_scale': 2.0,
+            'map_frame': 'map',
+            'base_frame': 'base_footprint',
+            'target_frame': 'nav2_target',
+            'teleop_topic': 'cmd_vel_teleop',
+            'mode_service': 'twist_switch',
+            'publish_rate': 30.0,
+            'command_timeout': 0.2,
+            'max_dt': 0.1,
+            'marker_scale': 0.05,
+            'translation_scale': 2.0,
+            'rotation_scale': 2.0,
             'marker_color': [0.0, 1.0, 0.4, 0.9],
         }
         for name, value in defaults.items():
@@ -63,15 +68,20 @@ class Nav2TargetNode(Node):
         self._buffer = tf2_ros.Buffer()
         self._listener = None  # created only while the map pose is being seeded
         self._broadcaster = tf2_ros.TransformBroadcaster(self)
-        retained = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
-                              reliability=ReliabilityPolicy.RELIABLE)
+        retained = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
         self._pose_pub = self.create_publisher(PoseStamped, 'nav2_target_pose', retained)
         self._status_pub = self.create_publisher(String, 'nav2_target_status', retained)
         self._goal_status_pub = self.create_publisher(String, 'nav2_target_goal_status', retained)
         self._goal_input_status_pub = self.create_publisher(
-            String, 'nav2_target_goal_input_status', retained)
+            String, 'nav2_target_goal_input_status', retained
+        )
         self._submitted_pub = self.create_publisher(
-            PoseStamped, 'nav2_target_submitted_pose', retained)
+            PoseStamped, 'nav2_target_submitted_pose', retained
+        )
         self._nav_client = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self._goal_token = None
         self._goal_handle = None
@@ -79,20 +89,25 @@ class Nav2TargetNode(Node):
         self._send_service = self.create_service(SetBool, 'nav2_send_goal', self._send_goal)
         # One-shot event: do not replay old submissions to late-joining audio nodes.
         self._send_service.configure_introspection(
-            self.get_clock(), qos_profile_services_default, ServiceIntrospectionState.CONTENTS)
+            self.get_clock(), qos_profile_services_default, ServiceIntrospectionState.CONTENTS
+        )
         self._publish_goal_status('idle')
         self._marker_pub = self.create_publisher(Marker, 'nav2_target_marker', 1)
-        event_qos = QoSProfile(depth=32, durability=DurabilityPolicy.TRANSIENT_LOCAL,
-                               reliability=ReliabilityPolicy.RELIABLE,
-                               liveliness_lease_duration=Duration(seconds=1))
+        event_qos = QoSProfile(
+            depth=32,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+            liveliness_lease_duration=Duration(seconds=1),
+        )
         self.create_subscription(
-            SetBool_Event, self._params['mode_service'] + '/_service_event',
-            self._on_mode_event, event_qos,
+            SetBool_Event,
+            self._params['mode_service'] + '/_service_event',
+            self._on_mode_event,
+            event_qos,
             event_callbacks=SubscriptionEventCallbacks(liveliness=self._on_liveliness),
         )
         self.create_subscription(TwistStamped, self._params['teleop_topic'], self._on_twist, 1)
-        self.create_subscription(PoseStamped, 'nav2_target_goal_input',
-                     self._on_external_goal, 10)
+        self.create_subscription(PoseStamped, 'nav2_target_goal_input', self._on_external_goal, 10)
         self.create_timer(1.0 / self._params['publish_rate'], self._tick)
 
     def _publish_goal_status(self, state, detail=''):
@@ -129,24 +144,39 @@ class Nav2TargetNode(Node):
         """Adopt and submit a one-shot user-selected pose expressed in the map frame."""
         if msg.header.frame_id != self._params['map_frame']:
             self._publish_goal_input_status(
-                'rejected', f"pose frame must be '{self._params['map_frame']}'")
+                'rejected', f"pose frame must be '{self._params['map_frame']}'"
+            )
             return
         position = msg.pose.position
         orientation = msg.pose.orientation
-        values = (position.x, position.y, position.z,
-                  orientation.x, orientation.y, orientation.z, orientation.w)
+        values = (
+            position.x,
+            position.y,
+            position.z,
+            orientation.x,
+            orientation.y,
+            orientation.z,
+            orientation.w,
+        )
         if not all(math.isfinite(value) for value in values):
             self._publish_goal_input_status('rejected', 'pose contains nonfinite values')
             return
-        norm = math.sqrt(sum(value * value for value in
-                             (orientation.x, orientation.y, orientation.z, orientation.w)))
+        norm = math.sqrt(
+            sum(
+                value * value
+                for value in (orientation.x, orientation.y, orientation.z, orientation.w)
+            )
+        )
         if norm < 1e-9:
             self._publish_goal_input_status('rejected', 'orientation quaternion is zero')
             return
-        qx, qy, qz, qw = (orientation.x / norm, orientation.y / norm,
-                          orientation.z / norm, orientation.w / norm)
-        yaw = math.atan2(2 * (qw * qz + qx * qy),
-                         1 - 2 * (qy * qy + qz * qz))
+        qx, qy, qz, qw = (
+            orientation.x / norm,
+            orientation.y / norm,
+            orientation.z / norm,
+            orientation.w / norm,
+        )
+        yaw = math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
         accepted, message = self._submit_goal_pose(position.x, position.y, yaw)
         self._publish_goal_input_status('submitted' if accepted else 'rejected', message)
 
@@ -279,8 +309,7 @@ class Nav2TargetNode(Node):
         received, (vx, vy, wz) = self._command
         age = (now - received) * 1e-9
         dt = (now - previous) * 1e-9
-        if not (0 <= age <= self._params['command_timeout']
-                and 0 <= dt <= self._params['max_dt']):
+        if not (0 <= age <= self._params['command_timeout'] and 0 <= dt <= self._params['max_dt']):
             self._command = None
             return
         # Coincident callbacks must retain the command for the next interval.
@@ -310,15 +339,15 @@ class Nav2TargetNode(Node):
                 # The attached target is identity in base_frame: this is the one-time
                 # attachment-to-map conversion, not continuous robot tracking.
                 tf = self._buffer.lookup_transform(
-                    self._params['map_frame'], self._params['base_frame'], Time())
+                    self._params['map_frame'], self._params['base_frame'], Time()
+                )
             except tf2_ros.TransformException:
                 self._publish_status('waiting_for_map_transform')
                 return
             self._listener.unregister()
             self._listener = None
             q = tf.transform.rotation
-            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y),
-                             1 - 2 * (q.y * q.y + q.z * q.z))
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
             self._pose = [tf.transform.translation.x, tf.transform.translation.y, yaw]
             self._command = None
         attached = self._mode is not True
@@ -348,12 +377,16 @@ class Nav2TargetNode(Node):
         marker.color.r, marker.color.g, marker.color.b, marker.color.a = color
         marker.lifetime = Duration(seconds=3.0 / self._params['publish_rate']).to_msg()
         self._marker_pub.publish(marker)
-        self._publish_status('waiting_for_mode' if self._mode is None else
-                             ('teleop_attached' if attached else 'editing'))
+        self._publish_status(
+            'waiting_for_mode'
+            if self._mode is None
+            else ('teleop_attached' if attached else 'editing')
+        )
 
 
 def main(args=None):
-    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is
+    # destroyed.
     stop = []
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.append(True))

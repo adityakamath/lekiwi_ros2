@@ -1,4 +1,5 @@
 """Shared pytest fixtures for lekiwi_audio tests."""
+
 import pytest
 import rclpy
 

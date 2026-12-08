@@ -4,15 +4,20 @@
 from pathlib import Path
 import shlex
 
-import yaml
-
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, LogInfo, OpaqueFunction
+from launch.actions import (
+    DeclareLaunchArgument,
+    ExecuteProcess,
+    IncludeLaunchDescription,
+    LogInfo,
+    OpaqueFunction,
+)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import ComposableNodeContainer, SetParameter
 from launch_ros.descriptions import ComposableNode
 from launch_ros.substitutions import FindPackageShare
+import yaml
 
 
 def _boolean(context, name):
@@ -32,14 +37,21 @@ def launch_setup(context):
     rates = yaml.safe_load(config.read_text())['/**/gemini2/gemini2']['ros__parameters']
     for stream in ('color_fps', 'depth_fps'):
         if type(rates[stream]) is not int or rates[stream] not in (5, 10, 15, 30):
-            raise RuntimeError(f'{config}: {stream} must be 5, 10, 15, or 30; automatic FPS is disabled')
+            raise RuntimeError(
+                f'{config}: {stream} must be 5, 10, 15, or 30; automatic FPS is disabled'
+            )
     for size in ('color_width', 'color_height', 'depth_width', 'depth_height'):
         if type(rates[size]) is not int or rates[size] <= 0:
             raise RuntimeError(f'{config}: {size} must be a positive integer')
     pointcloud = 'true' if _boolean(context, 'pointcloud') else 'false'
     flags = {}
-    for flag in ('enable_imu', 'depth_registration', 'enable_noise_removal_filter',
-                 'enable_frame_sync', 'enable_ldp'):
+    for flag in (
+        'enable_imu',
+        'depth_registration',
+        'enable_noise_removal_filter',
+        'enable_frame_sync',
+        'enable_ldp',
+    ):
         if type(rates[flag]) is not bool:
             raise RuntimeError(f'{config}: {flag} must be true or false')
         flags[flag] = str(rates[flag]).lower()
@@ -48,9 +60,15 @@ def launch_setup(context):
     if pointcloud == 'true' and flags['depth_registration'] != 'true':
         raise RuntimeError(f'{config}: pointcloud:=true needs depth_registration: true')
     driver = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(PathJoinSubstitution([
-            FindPackageShare('orbbec_camera'), 'launch', 'gemini2.launch.py',
-        ])),
+        PythonLaunchDescriptionSource(
+            PathJoinSubstitution(
+                [
+                    FindPackageShare('orbbec_camera'),
+                    'launch',
+                    'gemini2.launch.py',
+                ]
+            )
+        ),
         launch_arguments={
             'camera_name': 'gemini2',
             'serial_number': LaunchConfiguration('serial_number'),
@@ -84,56 +102,101 @@ def launch_setup(context):
     decimation = LaunchConfiguration('pointcloud_decimation').perform(context).strip()
     if not decimation.isdigit() or int(decimation) < 1:
         raise RuntimeError(f'pointcloud_decimation must be an integer >= 1, got {decimation!r}')
-    actions = [LogInfo(msg=f'Gemini 2: color={rates["color_fps"]} FPS, '
-                           f'depth={rates["depth_fps"]} FPS; configuration: {config}')]
+    actions = [
+        LogInfo(
+            msg=f'Gemini 2: color={rates["color_fps"]} FPS, '
+            f'depth={rates["depth_fps"]} FPS; configuration: {config}'
+        )
+    ]
     if pointcloud == 'true':
         # Keep every Nth point per axis in the driver's cloud only; set before the driver starts
         actions.append(SetParameter('point_cloud_decimation_filter_factor', int(decimation)))
     actions += [
-        SetParameter('color.image_raw.enable_pub_plugins',
-                     ['image_transport/raw', 'image_transport/compressed']),
-        SetParameter('depth.image_raw.enable_pub_plugins',
-                     ['image_transport/raw', 'image_transport/compressedDepth']),
+        SetParameter(
+            'color.image_raw.enable_pub_plugins',
+            ['image_transport/raw', 'image_transport/compressed'],
+        ),
+        SetParameter(
+            'depth.image_raw.enable_pub_plugins',
+            ['image_transport/raw', 'image_transport/compressedDepth'],
+        ),
         driver,
-        # Reboot the camera if no depth frame arrives within 10 s of start-up (`-s KILL`: SIGTERM does not stop a hung echo).
+        # Reboot the camera if no depth frame arrives within 10 s of start-up (`-s KILL`:
+        # SIGTERM does not stop a hung echo).
         ExecuteProcess(
-            cmd=['bash', '-c',
-                 f'timeout -s KILL 10 ros2 topic echo --once --no-arr {shlex.quote(ns + "/gemini2/depth/image_raw")} sensor_msgs/msg/Image '
-                 f'>/dev/null 2>&1 || timeout -s KILL 30 ros2 service call {shlex.quote(ns + "/gemini2/reboot_device")} std_srvs/srv/Empty'],
-            output='screen'),
+            cmd=[
+                'bash',
+                '-c',
+                'timeout -s KILL 10 ros2 topic echo --once --no-arr '
+                f'{shlex.quote(ns + "/gemini2/depth/image_raw")} sensor_msgs/msg/Image '
+                '>/dev/null 2>&1 || timeout -s KILL 30 ros2 service call '
+                f'{shlex.quote(ns + "/gemini2/reboot_device")} std_srvs/srv/Empty',
+            ],
+            output='screen',
+        ),
     ]
     if pointcloud == 'true':
-        actions.append(ComposableNodeContainer(
-            name='gemini2_cloudini_container',
-            namespace='',
-            package='rclcpp_components',
-            executable='component_container',
-            composable_node_descriptions=[ComposableNode(
-                package='lekiwi_bringup',
-                plugin='lekiwi_bringup::PCLCompressorNode',
-                name='gemini2_cloudini_compressor',
-                parameters=[PathJoinSubstitution([
-                    FindPackageShare('lekiwi_bringup'), 'config', 'gemini2.yaml',
-                ])],
-            )],
-            output='both',
-        ))
+        actions.append(
+            ComposableNodeContainer(
+                name='gemini2_cloudini_container',
+                namespace='',
+                package='rclcpp_components',
+                executable='component_container',
+                composable_node_descriptions=[
+                    ComposableNode(
+                        package='lekiwi_bringup',
+                        plugin='lekiwi_bringup::PCLCompressorNode',
+                        name='gemini2_cloudini_compressor',
+                        parameters=[
+                            PathJoinSubstitution(
+                                [
+                                    FindPackageShare('lekiwi_bringup'),
+                                    'config',
+                                    'gemini2.yaml',
+                                ]
+                            )
+                        ],
+                    )
+                ],
+                output='both',
+            )
+        )
     return actions
 
 
 def generate_launch_description():
-    return LaunchDescription([
-        DeclareLaunchArgument('frame_prefix', default_value='',
-                              description='TF frame prefix, e.g. robot1/; set by lekiwi.launch.py.'),
-        DeclareLaunchArgument('enable_camera', default_value='true',
-                              description='Start the camera driver and streaming helpers.'),
-        DeclareLaunchArgument('pointcloud', default_value='false',
-                              description='Publish one colored Orbbec point cloud and compress it with Cloudini.'),
-        DeclareLaunchArgument('pointcloud_decimation', default_value='2',
-                              description='Keep every Nth point per axis in the point cloud (2 = a quarter of the points).'),
-        DeclareLaunchArgument('serial_number', default_value='',
-                              description='Orbbec device serial; empty selects the first device.'),
-        DeclareLaunchArgument('usb_port', default_value='',
-                              description='Optional Orbbec USB port selector.'),
-        OpaqueFunction(function=launch_setup),
-    ])
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument(
+                'frame_prefix',
+                default_value='',
+                description='TF frame prefix, e.g. robot1/; set by lekiwi.launch.py.',
+            ),
+            DeclareLaunchArgument(
+                'enable_camera',
+                default_value='true',
+                description='Start the camera driver and streaming helpers.',
+            ),
+            DeclareLaunchArgument(
+                'pointcloud',
+                default_value='false',
+                description='Publish one colored Orbbec point cloud and compress it with '
+                'Cloudini.',
+            ),
+            DeclareLaunchArgument(
+                'pointcloud_decimation',
+                default_value='2',
+                description='Keep every Nth point per axis in the point cloud (2 = a quarter '
+                'of the points).',
+            ),
+            DeclareLaunchArgument(
+                'serial_number',
+                default_value='',
+                description='Orbbec device serial; empty selects the first device.',
+            ),
+            DeclareLaunchArgument(
+                'usb_port', default_value='', description='Optional Orbbec USB port selector.'
+            ),
+            OpaqueFunction(function=launch_setup),
+        ]
+    )

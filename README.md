@@ -143,7 +143,7 @@ Requires ROS 2 Kilted (`ros2_control`, Nav2, slam_toolbox, robot_localization, l
 ```bash
 source /opt/ros/$ROS_DISTRO/setup.bash
 cd ~/ros2_ws/src
-git clone https://github.com/adityakamath/lekiwi_ros2.git
+git clone --branch kilted https://github.com/adityakamath/lekiwi_ros2.git
 cd lekiwi_ros2
 git submodule update --init modules/sts_hardware_interface modules/bno055_hardware_interface \
   modules/ldlidar_ros2 modules/ina260_battery_monitor
@@ -252,7 +252,7 @@ Teleoperation uses a **Steam Deck** as a generic joystick (not through Steam Inp
 | Change the launch or add a launch argument | `lekiwi_bringup/launch/lekiwi.launch.py` (forwards to `lekiwi_control/launch/control.launch.py` and `lekiwi_navigation/launch/navigation.launch.py`) |
 | Change the robot model | `lekiwi_description/urdf/` (`base.urdf.xacro`, `base.module.xacro`, the per-sensor `*.module.xacro` files, `base.common.xacro`) |
 | Move or re-orient a sensor (LiDAR, IMU, microphones, ToF imager, camera) | the offsets in `lekiwi_description/urdf/base.common.xacro`, then regenerate (below) |
-| Change joystick buttons or speed limits | `lekiwi_control/config/base_teleop.yaml` |
+| Change joystick buttons or speed limits | `lekiwi_control/config/base_teleop.yaml`; `lekiwi_navigation/launch/nav2.launch.py` derives the Nav2 overrides from it |
 
 After editing the URDF, regenerate the pre-built files:
 
@@ -261,12 +261,44 @@ python3 lekiwi_description/test/test_urdf_xacro.py --write       # urdf/base.urd
 cd lekiwi_mujoco && python3 -m lekiwi_mujoco.build_mujoco_models  # MuJoCo models
 ```
 
-Run the tests from a built and sourced workspace, from the workspace root, after `pip install -r src/lekiwi_ros2/requirements-dev.txt` (lint with `ruff check .`), `pip install -r src/lekiwi_ros2/lekiwi_mujoco/requirements.txt` and `pip install -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt`:
+### Tests and lint
+
+Build and source the workspace, then install the test dependencies into the Python environment
+used by ROS and colcon:
 
 ```bash
-pytest src/lekiwi_ros2/{lekiwi_control,lekiwi_navigation,lekiwi_description,lekiwi_mujoco,lekiwi_audio}/test \
-  src/lekiwi_ros2/lekiwi_bringup/test
+# From the workspace root
+python3 -m pip install -r src/lekiwi_ros2/requirements-dev.txt
+python3 -m pip install -r src/lekiwi_ros2/lekiwi_mujoco/requirements.txt
+python3 -m pip install -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt
+pytest src/lekiwi_ros2/lekiwi_*/test -q
 ```
+
+Keep the ROS `launch_testing` pytest plugin enabled for the full suite. Build the pinned
+`sts_hardware_interface` submodule too: mock mode uses that driver, rather than a separate mock
+hardware plugin. The control launch test starts the STS driver in mock mode and headless MuJoCo, with physical sensors, camera, diagnostics and the joystick device disabled.
+
+The tests also cover launch wiring, profiles, namespaces, controller startup failure, invalid
+velocity commands, navigation services, generated URDF/MJCF consistency and standalone dynamics.
+They do not validate physical devices. Missing optional driver packages may skip their specific
+checks; review the reported skips.
+
+From the repository root, run the Python and ROS style checks (the ROS tools come from the matching
+distro's `ament_flake8`, `ament_pep257` and `ament_lint_cmake` packages):
+
+```bash
+ruff check .
+ament_flake8 lekiwi_*
+ament_pep257 lekiwi_*
+ament_lint_cmake lekiwi_*/CMakeLists.txt
+```
+
+Ruff excludes the `modules/` submodules, which keep their own lint policies. ROS lint owns import
+ordering and class-body spacing. Install `requirements-dev.txt` before linting so local flake8
+loads `flake8-class-newline` and checks `CNL100`, as CI does. Use `ruff check` for linting;
+`ruff format` removes the blank line before a class's first method and conflicts with this ROS
+check. Preserve those blank lines when editing. CI runs the suite and ROS style checks in this branch's matching ROS distro; see
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) for its build and dependency setup.
 
 ## License
 

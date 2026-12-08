@@ -12,19 +12,20 @@ Nodes under test:
   - CollisionToggleNode  (button edge detection)
 """
 
-import pytest
-import rclpy
-from geometry_msgs.msg import Twist, TwistStamped
-from sensor_msgs.msg import Joy
 from unittest.mock import MagicMock
 
-from lekiwi_control.twist_switch_node import TeleopSwitchNode
+from geometry_msgs.msg import Twist, TwistStamped
 from lekiwi_control.bool_toggle_node import BoolToggle
 from lekiwi_control.collision_toggle_node import CollisionToggleNode
+from lekiwi_control.twist_switch_node import TeleopSwitchNode
+import pytest
+import rclpy
+from sensor_msgs.msg import Joy
 
 # rclpy is initialized by conftest.py (session-scoped, idempotent).
 
 # ── TeleopSwitchNode._convert ─────────────────────────────────────────────────
+
 
 @pytest.fixture
 def switch_node():
@@ -48,7 +49,7 @@ class TestTwistSwitchConvert:
         assert result.header.frame_id == switch_node._frame_id
 
     def test_twiststamped_to_twist(self, switch_node):
-        """TwistStamped input → Twist output: header is stripped."""
+        """Convert TwistStamped input → Twist output: header is stripped."""
         switch_node._output_stamped = False
         ts = TwistStamped()
         ts.twist.linear.y = 0.3
@@ -57,7 +58,7 @@ class TestTwistSwitchConvert:
         assert result.linear.y == 0.3
 
     def test_twiststamped_to_twiststamped(self, switch_node):
-        """TwistStamped → TwistStamped: frame_id is refreshed."""
+        """Convert TwistStamped → TwistStamped: frame_id is refreshed."""
         switch_node._output_stamped = True
         ts = TwistStamped()
         ts.twist.angular.z = 1.0
@@ -79,6 +80,21 @@ class TestTwistSwitchConvert:
 
 class TestTwistSwitchHandle:
     """Tests for the topic selection gate logic."""
+
+    @pytest.mark.parametrize('bad', [float('nan'), float('inf'), -float('inf')])
+    @pytest.mark.parametrize('stamped', [False, True])
+    @pytest.mark.parametrize(
+        'field', ['linear.x', 'linear.y', 'linear.z', 'angular.x', 'angular.y', 'angular.z']
+    )
+    def test_nonfinite_velocity_is_rejected(self, switch_node, bad, stamped, field):
+        switch_node._switched = False
+        switch_node._pub.publish = MagicMock()
+        message = TwistStamped() if stamped else Twist()
+        twist = message.twist if stamped else message
+        vector, axis = field.split('.')
+        setattr(getattr(twist, vector), axis, bad)
+        switch_node._handle(message, switched=False, in_stamped=stamped)
+        switch_node._pub.publish.assert_not_called()
 
     def test_default_input_forwarded_when_not_switched(self, switch_node):
         """Messages from the default input (switched=False) are forwarded when not switched."""
@@ -137,9 +153,8 @@ class TestTwistSwitchCb:
         assert result.success is True
 
 
-
-
 # ── BoolToggle state machine ──────────────────────────────────────────────────
+
 
 class TestBoolToggleState:
     """Tests for the toggle state and initial_state logic."""
@@ -164,9 +179,15 @@ class TestBoolToggleState:
 
 
 class TestBoolToggleInitialState:
-    """The toggle announces its initial state once, so introspection has something to replay."""
+    """
+    Check that the initial toggle state is announced once.
+
+    The toggle announces its initial state once, so introspection has something to
+    replay.
+    """
 
     class _Client:
+
         def __init__(self, ready):
             self.ready, self.calls = ready, []
 
@@ -179,7 +200,9 @@ class TestBoolToggleInitialState:
 
     def _toggle(self, name, initial_state, ready=True):
         node = rclpy.create_node(f'test_initial_{name}')
-        toggle = BoolToggle(node, name, f'/{name}_trigger', f'/{name}_target', initial_state=initial_state)
+        toggle = BoolToggle(
+            node, name, f'/{name}_trigger', f'/{name}_target', initial_state=initial_state
+        )
         toggle._client = self._Client(ready)
         return node, toggle
 
@@ -217,13 +240,14 @@ class TestBoolToggleNodeConfig:
     """Tests that BoolToggleNode reads toggles config correctly."""
 
     def test_emergency_stop_toggle_configured(self):
-        """BoolToggleNode with teleop config must have the emergency_stop toggle."""
+        """Check that BoolToggleNode with teleop config must have the emergency_stop toggle."""
         import os
+
         params_file = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
-            'config', 'toggles.yaml'
+            os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'config', 'toggles.yaml'
         )
         import yaml
+
         cfg = yaml.safe_load(open(params_file))
         toggle_names = cfg['/**/bool_toggle_node']['ros__parameters']['toggles']
         assert 'emergency_stop' in toggle_names
@@ -233,7 +257,7 @@ class TestBoolToggleNodeConfig:
 
 # ── CollisionToggleNode ─────────────────────────────────────────────────────
 
-_BUTTON = 10   # R1, matches collision_toggle.yaml
+_BUTTON = 10  # R1, matches collision_toggle.yaml
 
 
 def _joy(buttons):
@@ -275,7 +299,7 @@ class TestCollisionToggleButtonEdge:
 
     def test_hold_does_not_change_last_state(self, collision_node):
         collision_node._joy_callback(_pressed())
-        collision_node._joy_callback(_pressed())   # same state
+        collision_node._joy_callback(_pressed())  # same state
         assert collision_node._last_state is True  # still True
 
     def test_release_updates_last_state(self, collision_node):
@@ -284,7 +308,7 @@ class TestCollisionToggleButtonEdge:
         assert collision_node._last_state is False
 
     def test_out_of_range_button_ignored(self, collision_node):
-        collision_node._joy_callback(_joy([]))     # empty buttons list
+        collision_node._joy_callback(_joy([]))  # empty buttons list
         assert collision_node._last_state is False  # unchanged
 
     def test_press_calls_set_enabled_false(self, collision_node):
@@ -297,7 +321,9 @@ class TestCollisionToggleButtonEdge:
     def test_release_calls_set_enabled_true(self, collision_node):
         """On release, _set_enabled(True) re-enables the collision stop."""
         # First press so _last_state=True, then patch, then release.
-        collision_node._joy_callback(_pressed())   # state -> True (service_is_ready=False so no call)
+        collision_node._joy_callback(
+            _pressed()
+        )  # state -> True (service_is_ready=False so no call)
         calls = []
         collision_node._set_enabled = lambda enabled: calls.append(enabled)
         collision_node._joy_callback(_released())
@@ -305,9 +331,13 @@ class TestCollisionToggleButtonEdge:
 
 
 class TestCollisionToggleUnavailableTarget:
-    """collision_monitor (or any target_node) doesn't need to exist for this node to run -
-    e.g. lekiwi_navigation isn't launched at all. _set_enabled must no-op, not raise, and
-    must not spam a warning on every /joy button edge.
+    """
+    Check that the toggle can run while its target is unavailable.
+
+    collision_monitor (or any target_node) doesn't need to exist for this node to run - e.g.
+    lekiwi_navigation isn't launched at all.
+
+    _set_enabled must no-op, not raise, and must not spam a warning on every /joy button edge.
     """
 
     def test_set_enabled_is_noop_without_target(self, collision_node):

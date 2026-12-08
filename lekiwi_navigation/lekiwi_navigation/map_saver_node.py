@@ -13,28 +13,29 @@ One std_srvs/srv/SetBool service, usable from joy_teleop button bindings or Foxg
               Rejected if a save is already in progress.
       false - no-op
 
-Parameters:
+Parameters
+----------
     save_timeout  float  Seconds before a stuck save/serialize chain is forcibly cleared,
                           so /save_map doesn't refuse every later call (default: 15.0)
+
 """
 
+from datetime import datetime
 import math
 import os
 import signal
-import yaml
-from datetime import datetime
 
+from lekiwi_navigation.util_tf_on_demand import lookup_transform
 from PIL import Image
-
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
-from rclpy.signals import SignalHandlerOptions
-from rclpy._rclpy_pybind11.service_introspection import ServiceIntrospectionState
 from rclpy.node import Node
 from rclpy.qos import qos_profile_services_default
+from rclpy.service_introspection import ServiceIntrospectionState
+from rclpy.signals import SignalHandlerOptions
 from slam_toolbox.srv import SaveMap, SerializePoseGraph
 from std_srvs.srv import SetBool
-from lekiwi_navigation.util_tf_on_demand import lookup_transform
+import yaml
 
 
 class MapSaverNode(Node):
@@ -55,9 +56,10 @@ class MapSaverNode(Node):
         self.declare_parameter('base_frame', 'base_footprint')
         self._save_timeout = self.get_parameter('save_timeout').value
 
-        self._save_client      = self.create_client(SaveMap, 'slam_toolbox/save_map')
-        self._serialize_client = self.create_client(SerializePoseGraph, 'slam_toolbox/serialize_map')
-
+        self._save_client = self.create_client(SaveMap, 'slam_toolbox/save_map')
+        self._serialize_client = self.create_client(
+            SerializePoseGraph, 'slam_toolbox/serialize_map'
+        )
 
         self._saving = False
         self._save_watchdog = None
@@ -67,7 +69,8 @@ class MapSaverNode(Node):
         # call's request+response on /save_map/_service_event, regardless of caller.
         save_srv = self.create_service(SetBool, 'save_map', self._handle_save)
         save_srv.configure_introspection(
-            self.get_clock(), qos_profile_services_default, ServiceIntrospectionState.CONTENTS)
+            self.get_clock(), qos_profile_services_default, ServiceIntrospectionState.CONTENTS
+        )
         self.get_logger().info(f'map_saver_node ready: /save_map -> {self._maps_dir!r}')
 
     def _handle_save(self, request: SetBool.Request, response: SetBool.Response):
@@ -112,7 +115,8 @@ class MapSaverNode(Node):
             return
 
         self._save_watchdog = self.create_timer(
-            self._save_timeout, lambda: self._on_save_watchdog(gen))
+            self._save_timeout, lambda: self._on_save_watchdog(gen)
+        )
 
         save_req = SaveMap.Request()
         save_req.name.data = self._map_name
@@ -121,8 +125,12 @@ class MapSaverNode(Node):
         future.add_done_callback(lambda f: self._on_save_done(f, gen))
 
     def _on_save_watchdog(self, gen: int):
-        """Force-clear a save/serialize chain that never finished (e.g. a slam_toolbox
-        lifecycle hiccup dropping the response), so /save_map isn't stuck refusing forever."""
+        """
+        Clear a save operation that has exceeded its timeout.
+
+        Force-clear a save/serialize chain that never finished (e.g. a slam_toolbox
+        lifecycle hiccup dropping the response), so /save_map isn't stuck refusing forever.
+        """
         if gen != self._save_generation:
             return  # stale watchdog for a save already superseded by a newer one - ignore
         self._clear_saving()
@@ -140,13 +148,15 @@ class MapSaverNode(Node):
         self._saving = False
 
     def _on_save_done(self, future, gen: int):
-        """Log the save_map result, create placeholder filter masks, then serialize.
+        """
+        Log the save_map result, create placeholder filter masks, then serialize.
 
         gen guards against racing a save superseded by a newer one.
         """
         if gen != self._save_generation:
             self.get_logger().warning(
-                'Ignoring a save_map result from a save that was superseded by a newer one.')
+                'Ignoring a save_map result from a save that was superseded by a newer one.'
+            )
             return
 
         try:
@@ -184,13 +194,16 @@ class MapSaverNode(Node):
             for name, mode_params in mask_configs.items():
                 mask.save(os.path.join(filters_dir, f'{name}.pgm'))
                 with open(os.path.join(filters_dir, f'{name}.yaml'), 'w') as f:
-                    yaml.dump({
-                        'image': f'{name}.pgm',
-                        'resolution': map_yaml['resolution'],
-                        'origin': map_yaml['origin'],
-                        'negate': 0,
-                        **mode_params,
-                    }, f)
+                    yaml.dump(
+                        {
+                            'image': f'{name}.pgm',
+                            'resolution': map_yaml['resolution'],
+                            'origin': map_yaml['origin'],
+                            'negate': 0,
+                            **mode_params,
+                        },
+                        f,
+                    )
             self.get_logger().info(f'Placeholder filter masks created: {filters_dir}')
         except Exception as e:
             self.get_logger().warning(
@@ -199,19 +212,23 @@ class MapSaverNode(Node):
             )
 
     def _on_serialize_done(self, future, gen: int):
-        """Log the serialize_map result, then save the starting pose.
+        """
+        Log the serialize_map result, then save the starting pose.
 
         gen is checked first for the same reason as in _on_save_done.
         """
         if gen != self._save_generation:
             self.get_logger().warning(
-                'Ignoring a serialize_map result from a save that was superseded by a newer one.')
+                'Ignoring a serialize_map result from a save that was superseded by a newer one.'
+            )
             return
 
         try:
             result = future.result()
             if result.result == 0:
-                self.get_logger().info(f'Pose graph serialized: {self._map_name}.posegraph / .data')
+                self.get_logger().info(
+                    f'Pose graph serialized: {self._map_name}.posegraph / .data'
+                )
             else:
                 self.get_logger().error(f'serialize_map returned error code {result.result}')
         except Exception as e:
@@ -224,7 +241,9 @@ class MapSaverNode(Node):
         """Look up map→base_footprint and write starting_pose.yaml next to the map files."""
         save_dir = os.path.dirname(self._map_name)
         try:
-            tf_stamped = lookup_transform(self.get_parameter('map_frame').value, self.get_parameter('base_frame').value)
+            tf_stamped = lookup_transform(
+                self.get_parameter('map_frame').value, self.get_parameter('base_frame').value
+            )
             t = tf_stamped.transform.translation
             q = tf_stamped.transform.rotation
             theta = math.atan2(
@@ -244,8 +263,13 @@ class MapSaverNode(Node):
 
 
 def main(args=None):
-    """Initialize rclpy, spin MapSaverNode, and shut down cleanly."""
-    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is destroyed.
+    """
+    Initialize ROS, spin the support nodes and shut down cleanly.
+
+    Initialize rclpy, spin MapSaverNode, and shut down cleanly.
+    """
+    # Ctrl+C and SIGTERM only set a flag: rclpy's own handlers can segfault while a node is
+    # destroyed.
     stop = []
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stop.append(True))

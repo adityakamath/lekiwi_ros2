@@ -6,10 +6,9 @@ from unittest.mock import Mock
 
 from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseStamped
+from lekiwi_navigation.nav2_target_node import Nav2TargetNode
 import pytest
 from std_srvs.srv import SetBool
-
-from lekiwi_navigation.nav2_target_node import Nav2TargetNode
 
 
 @pytest.fixture
@@ -46,13 +45,16 @@ def test_false_is_noop_even_without_mode(tracker):
     tracker._nav_client.send_goal_async.assert_not_called()
 
 
-@pytest.mark.parametrize('mode,pose,ready', [
-    (False, [1.0, 2.0, 0.0], True),
-    (None, [1.0, 2.0, 0.0], True),
-    (True, None, True),
-    (True, [float('nan'), 0.0, 0.0], True),
-    (True, [1.0, 2.0, 0.0], False),
-])
+@pytest.mark.parametrize(
+    'mode,pose,ready',
+    [
+        (False, [1.0, 2.0, 0.0], True),
+        (None, [1.0, 2.0, 0.0], True),
+        (True, None, True),
+        (True, [float('nan'), 0.0, 0.0], True),
+        (True, [1.0, 2.0, 0.0], False),
+    ],
+)
 def test_submission_preconditions(tracker, mode, pose, ready):
     tracker._mode, tracker._pose = mode, pose
     tracker._nav_client.server_is_ready.return_value = ready
@@ -92,8 +94,7 @@ def test_external_map_goal_moves_target_and_submits_snapshot(tracker):
 
 
 @pytest.mark.parametrize('frame,zero_quaternion', [('odom', False), ('map', True)])
-def test_external_goal_rejects_wrong_frame_or_invalid_orientation(
-        tracker, frame, zero_quaternion):
+def test_external_goal_rejects_wrong_frame_or_invalid_orientation(tracker, frame, zero_quaternion):
     msg = map_goal()
     msg.header.frame_id = frame
     if zero_quaternion:
@@ -125,17 +126,22 @@ def test_external_goal_rejected_outside_nav_mode_or_while_busy(tracker):
 
 def test_rejection_releases_slot(tracker):
     send(tracker)
-    tracker._on_goal_response(tracker._goal_token, Mock(result=lambda: SimpleNamespace(accepted=False)))
+    tracker._on_goal_response(
+        tracker._goal_token, Mock(result=lambda: SimpleNamespace(accepted=False))
+    )
     assert tracker._goal_token is None
     tracker._publish_goal_status.assert_called_with('rejected')
     assert send(tracker).success
 
 
-@pytest.mark.parametrize('status,state', [
-    (GoalStatus.STATUS_SUCCEEDED, 'succeeded'),
-    (GoalStatus.STATUS_ABORTED, 'failed'),
-    (GoalStatus.STATUS_CANCELED, 'canceled'),
-])
+@pytest.mark.parametrize(
+    'status,state',
+    [
+        (GoalStatus.STATUS_SUCCEEDED, 'succeeded'),
+        (GoalStatus.STATUS_ABORTED, 'failed'),
+        (GoalStatus.STATUS_CANCELED, 'canceled'),
+    ],
+)
 def test_terminal_result_releases_slot(tracker, status, state):
     send(tracker)
     token = tracker._goal_token
@@ -196,8 +202,7 @@ def test_operator_can_clear_only_unknown_goal_state(tracker):
     assert tracker._goal_token is None
     assert tracker._goal_handle is None
     assert not tracker._goal_unknown
-    tracker._publish_goal_status.assert_called_with(
-        'idle', 'unknown outcome cleared by operator')
+    tracker._publish_goal_status.assert_called_with('idle', 'unknown outcome cleared by operator')
     assert send(tracker).success
     new_token = tracker._goal_token
     tracker._on_goal_response(active_token, Mock())

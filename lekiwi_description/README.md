@@ -93,6 +93,12 @@ python3 test/test_urdf_xacro.py --write
 pytest test -q
 ```
 
+The tests expand hardware-profile variants, check frames and wheel command/state interfaces, and compare the
+prebuilt URDF with Xacro output. Runtime robot descriptions still come from Xacro in
+`lekiwi_control/launch/control.launch.py`; the generated URDF is a portable asset, not a separate
+launch-time description utility. See [Tests and lint](../README.md#tests-and-lint) for the sourced
+workspace setup and package checks.
+
 ## Configure the robot
 
 Edit [`lekiwi_bringup/config/hardware.yaml`](../lekiwi_bringup/config/hardware.yaml), then launch normally:
@@ -134,8 +140,8 @@ robot. The `rpi5` switch controls the Pi 5 case; meshes for other computers can 
 For a separate profile, pass only `hardware_config:=/path/to/hardware.yaml` to
 bringup or control. Direct Xacro expansion requires `hardware_config:=/path/to/hardware.yaml`;
 Hardware selection has no per-device launch arguments. Runtime options
-such as `sim`, `mission`, `pointcloud` and camera stream settings remain launch
-arguments.
+such as `sim`, `mission` and `pointcloud` remain launch arguments. Real camera stream settings
+are in [`lekiwi_bringup/config/gemini2.yaml`](../lekiwi_bringup/config/gemini2.yaml).
 
 Setting `gemini2: false` disables streaming in either mode and removes the base camera
 and mount. An explicit pre-built `mujoco_model` must match the selected hardware.
