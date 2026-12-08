@@ -64,8 +64,10 @@ def generate_test_description(hardware_type):
 
 class TestControl(unittest.TestCase):
 
-    def test_controllers_activate_and_joint_states_arrive(self):
+    def test_controllers_activate_and_joint_states_arrive(self, proc_output):
         """Verify controller activation and wheel feedback through ROS services and topics."""
+        # Query only after the last spawner is done, not alongside its calls to the same service.
+        proc_output.assertWaitFor('Configured and activated base_controller', timeout=90.0)
         if not rclpy.ok():
             rclpy.init()
         node = rclpy.create_node('test_mock_base')
