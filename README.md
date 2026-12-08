@@ -272,6 +272,11 @@ pytest src/lekiwi_ros2/{lekiwi_control,lekiwi_navigation,lekiwi_description,leki
   src/lekiwi_ros2/lekiwi_bringup/test
 ```
 
+Install `requirements-dev.txt` before linting: it includes `flake8-class-newline`, so local
+`ament_flake8` checks the same `CNL100` class-body spacing rule as CI. Use `ruff check` for linting;
+`ruff format` removes the blank line before a class's first method and conflicts with that ROS
+check. Preserve those blank lines when editing.
+
 ## License
 
 Apache License 2.0 - See [LICENSE](LICENSE) file.
