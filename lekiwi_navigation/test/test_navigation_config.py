@@ -63,6 +63,13 @@ class TestNav2Yaml:
         ):
             assert f'/**/{key}' in self.cfg, f"Missing top-level key '{key}' in nav2.yaml"
 
+    @pytest.mark.parametrize(
+        'node', ['controller_server', 'behavior_server', 'velocity_smoother', 'collision_monitor']
+    )
+    def test_velocity_messages_are_stamped(self, node):
+        # Jazzy's Nav2 defaults to Twist; the twist switch and base controller use TwistStamped.
+        assert self.cfg[f'/**/{node}']['ros__parameters']['enable_stamped_cmd_vel'] is True
+
     def test_controller_frequency_positive(self):
         freq = self.cfg['/**/controller_server']['ros__parameters']['controller_frequency']
         assert isinstance(freq, (int, float)) and freq > 0
