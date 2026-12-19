@@ -328,6 +328,7 @@
       type: "polygon"
       action_type: "approach"
       footprint_topic: "local_costmap/published_footprint"
+      points: "[[0.17, 0.17], [0.17, -0.17], [-0.17, -0.17], [-0.17, 0.17]]"   # robot_radius square; without it a reconfigure fails
       time_before_collision: 0.8
       simulation_time_step: 0.1
       min_points: 10

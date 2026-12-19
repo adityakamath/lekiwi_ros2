@@ -87,6 +87,14 @@ class TestNav2Yaml:
             'max_rotational_vel' in self.cfg['/**/behavior_server']['ros__parameters']
         ), 'the spin speed is set here and capped by the teleop limit at launch'
 
+    def test_collision_polygon_has_static_points_covering_the_robot(self):
+        # Without static points the monitor cannot be configured again after a cleanup.
+        poly = self.cfg['/**/collision_monitor']['ros__parameters']['FootprintApproach']
+        points = yaml.safe_load(poly['points'])
+        radius = self.cfg['/**/local_costmap']['local_costmap']['ros__parameters']['robot_radius']
+        assert len(points) >= 3
+        assert all(max(abs(x), abs(y)) >= radius for x, y in points)
+
     def test_robot_radius_set(self):
         local = self.cfg['/**/local_costmap']['local_costmap']['ros__parameters']['robot_radius']
         global_ = self.cfg['/**/global_costmap']['global_costmap']['ros__parameters'][
