@@ -21,6 +21,11 @@ Parameters
     output_topic                 str   Output topic name  (default: /base_controller/cmd_vel)
     output_topic.stamped         bool  True = TwistStamped, False = Twist  (default: true)
     frame_id                     str   frame_id for stamped output  (default: base_link)
+    estop_status_topic           str   Latched Bool that is true while the e-stop is on
+                                       (default: emergency_stop_active; '' = ignore the e-stop)
+
+While the e-stop is on, a switch request is refused (success=false) and nothing is forwarded:
+the base cannot move, and Nav2 or the joystick must not queue commands for the release.
 
 """
 
@@ -28,6 +33,7 @@ import math
 import signal
 
 from geometry_msgs.msg import Twist, TwistStamped
+from lekiwi_control.estop_watch import ESTOP_REFUSAL, EstopWatch
 import rclpy
 from rclpy.duration import Duration
 from rclpy.executors import SingleThreadedExecutor
@@ -73,6 +79,7 @@ class TeleopSwitchNode(Node):
         topic_output = self.get_parameter('output_topic').value
         self._output_stamped = self.get_parameter('output_topic.stamped').value
         self._frame_id = self.get_parameter('frame_id').value
+        self._estop = EstopWatch(self)
 
         self._switched = False
 
@@ -128,7 +135,7 @@ class TeleopSwitchNode(Node):
 
     def _handle(self, msg, *, switched: bool, in_stamped: bool) -> None:
         """Forward msg to output only if it is from the currently active input."""
-        if switched != self._switched:
+        if switched != self._switched or self._estop.active:
             return
         twist = msg.twist if in_stamped else msg
         components = (
@@ -177,6 +184,11 @@ class TeleopSwitchNode(Node):
         response: SetBool.Response,
     ) -> SetBool.Response:
         """Select the active input per request.data and report the new mode."""
+        if self._estop.active:
+            response.success = False
+            response.message = ESTOP_REFUSAL
+            self.get_logger().warning(f'Mode switch refused: {ESTOP_REFUSAL}')
+            return response
         self._switched = request.data
         response.success = True
         if self._switched:
