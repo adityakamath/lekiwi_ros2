@@ -26,6 +26,7 @@ from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import LifecycleNode, Node
 from launch_ros.substitutions import FindPackageShare
+from lekiwi_control.service_events import public_service_events
 import yaml
 
 
@@ -196,6 +197,7 @@ def launch_setup(context, *args, **kwargs):
                     {'use_sim_time': use_sim_time},
                     {'map_frame': f'{prefix}map', 'base_frame': f'{prefix}base_footprint'},
                 ],
+                remappings=public_service_events(),
             )
         )
 
