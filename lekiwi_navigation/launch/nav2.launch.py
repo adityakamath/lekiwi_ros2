@@ -63,6 +63,7 @@ from launch_ros.actions import LoadComposableNodes, Node, SetParameter
 from launch_ros.descriptions import ComposableNode, ParameterFile
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.utilities import make_namespace_absolute, prefix_namespace
+from lekiwi_control.service_events import public_service_events
 import yaml
 
 
@@ -426,6 +427,7 @@ def launch_setup(context, *args, **kwargs):
                 waypoint_recorder_params,
                 {'frame_id': f'{prefix}map', 'base_frame': f'{prefix}base_footprint'},
             ],
+            remappings=public_service_events(),
             arguments=['--ros-args', '--log-level', log_level],
         ),
         # Target tracker.
@@ -443,6 +445,8 @@ def launch_setup(context, *args, **kwargs):
                     'target_frame': f'{prefix}nav2_target',
                 },
             ],
+            # It publishes /nav2_send_goal's events and follows the mode through /twist_switch's.
+            remappings=public_service_events(),
             arguments=['--ros-args', '--log-level', log_level],
         ),
     ]

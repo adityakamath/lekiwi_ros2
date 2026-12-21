@@ -18,10 +18,12 @@ from launch.actions import DeclareLaunchArgument, GroupAction
 from launch_ros.actions import Node, PushRosNamespace
 from launch_ros.utilities import evaluate_parameters
 from launch_snapshot import snapshot
+from lekiwi_control.service_events import EVENT_SERVICES, public_service_events
 import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+EVENT_REMAPS = set(public_service_events())
 UNUSED_MODEL = {'mujoco_model': '/unused/model.xml'}
 CASES = {
     'lekiwi': ('lekiwi_bringup/launch/lekiwi.launch.py', {'use_mock': 'true'}),
@@ -38,6 +40,7 @@ CASES = {
         {'ros2_control_hardware_type': 'mujoco', 'pointcloud': 'true', **UNUSED_MODEL},
     ),
     'teleop': ('lekiwi_control/launch/teleop.launch.py', {'joy': 'true'}),
+    'audio': ('lekiwi_audio/launch/audio.launch.py', {}),
     'ekf': ('lekiwi_navigation/launch/ekf.launch.py', {}),
     'slam': ('lekiwi_navigation/launch/slam.launch.py', {}),
     'nav2': ('lekiwi_navigation/launch/nav2.launch.py', {'use_composition': 'true'}),
@@ -354,7 +357,8 @@ def test_controller_manager_is_not_remapped(ns):
         ('controller_manager', 'control'),
         ('mujoco_ros2_control', 'control_sim'),
     ):
-        assert remaps(node(case, ns, 'ros2_control_node', package)) == []
+        # Only the service events are remapped (see test_service_events_are_visible).
+        assert set(remaps(node(case, ns, 'ros2_control_node', package))) == EVENT_REMAPS
 
 
 def test_teleop_header_frame(ns):
@@ -502,3 +506,33 @@ def test_nav2_override_file_matches_this_robot(ns):
             }
         },
     }
+
+
+@pytest.mark.parametrize(
+    'case, name',
+    [
+        ('control', 'ros2_control_node'),
+        ('control_sim', 'ros2_control_node'),
+        ('control', 'control_support_node'),
+        ('nav2_processes', 'waypoint_recorder_node'),
+        ('nav2_processes', 'nav2_target_node'),
+        ('slam', 'map_saver_node'),
+        ('audio', 'indicator_node'),
+    ],
+)
+def test_service_events_are_visible(case, name, ns):
+    """
+    Check that nodes publishing or reading service events use the visible topic names.
+
+    ROS hides `<service>/_service_event`; a client such as the Foxglove bridge only sees it
+    as `<service>/service_event`. Every node on either end must carry the same remappings.
+    """
+    assert set(remaps(node(case, ns, name))) == EVENT_REMAPS
+
+
+def test_service_event_remappings_are_relative_and_cover_the_services():
+    for old, new in public_service_events():
+        assert not old.startswith('/') and not new.startswith('/')
+        assert old.endswith('/_service_event') and new.endswith('/service_event')
+        assert old.split('/')[0] == new.split('/')[0]
+    assert len(set(EVENT_SERVICES)) == len(EVENT_SERVICES)
