@@ -31,6 +31,7 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.utilities import make_namespace_absolute, prefix_namespace
+from lekiwi_control.service_events import public_service_events
 from lekiwi_mujoco.hardware_config import load_hardware_config
 import yaml
 
@@ -196,6 +197,8 @@ def launch_setup(context):
             {'use_sim_time': use_sim_time},
             odom_tf_params,
         ],
+        # The hardware interface's e-stop service reports its calls as events: make them visible.
+        remappings=public_service_events(),
         output='log',
         emulate_tty=True,
         arguments=['--ros-args', '--log-level', 'rclcpp:=ERROR'],
@@ -269,6 +272,8 @@ def launch_setup(context):
             {'use_sim_time': True},
             odom_tf_params,
         ],
+        # The simulated e-stop service reports its calls as events: make them visible.
+        remappings=public_service_events(),
         output='both',
         emulate_tty=True,
     )
@@ -398,6 +403,9 @@ def launch_setup(context):
             *([] if hardware['lidar'] else [{'output_topic': 'base_controller/cmd_vel'}]),
             {'frame_id': f'{prefix}base_link'},
         ],
+        # twist_switch_node publishes events, bool_toggle_node reads those of the e-stop, the
+        # twist switch and the patrol switch: all on the visible names.
+        remappings=public_service_events(),
     )
 
     # Spawners start from event handlers, outside the namespace scope, so they carry it explicitly.

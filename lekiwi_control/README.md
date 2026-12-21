@@ -97,7 +97,7 @@ Velocity commands take one path: `joy_teleop` publishes on `/cmd_vel_teleop`, Na
 | Node | What it does |
 |------|--------------|
 | `twist_switch_node` | Selects teleop or Nav2 through `/twist_switch`; rejects commands containing NaN or infinity in any linear or angular component before forwarding |
-| `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch` and `/waypoint_follow` flip on each press, and stay in sync when the services are called from elsewhere. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/_service_event` replays it) |
+| `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch` and `/waypoint_follow` flip on each press, and stay in sync when the services are called from elsewhere. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/service_event` replays it) |
 | `collision_toggle_node` | While the R1 button is held, disables the collision monitor's predictive stop; releasing it re-enables it |
 
 What the joystick buttons call. Three of them go through `bool_toggle_node`; the others call the target service directly; R1 only acts while held:
@@ -120,6 +120,8 @@ flowchart LR
     R1["R1 (held)"] --> CT["collision_toggle_node"]
     CT -->|"FootprintApproach.enabled = false<br/>back to true on release"| CMON["collision_monitor"]
 ```
+
+Service events are visible. ROS publishes the calls and results of a service on the hidden topic `<service>/_service_event`, which clients such as the Foxglove bridge skip unless started with `include_hidden:=true`. The launch files remap every event topic of the stack (`/emergency_stop`, `/twist_switch`, `/waypoint_follow`, `/record_waypoint`, `/reset_waypoints`, `/save_map`, `/nav2_send_goal` and the battery services) to `<service>/service_event`, on the nodes that publish them and on those that read them. The rule is relative, so it follows the robot's namespace. The names are in `lekiwi_control/service_events.py`. A node you start by hand needs `-r <service>/_service_event:=<service>/service_event`.
 
 The MuJoCo launch options remain in the source, but the native ROS simulation is unsupported on
 Jazzy. Use the [standalone MuJoCo tools](../lekiwi_mujoco/README.md#running).

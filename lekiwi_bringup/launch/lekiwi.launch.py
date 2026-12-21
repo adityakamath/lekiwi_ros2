@@ -17,8 +17,9 @@ from launch.actions import (
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
-from launch_ros.actions import Node, PushRosNamespace
+from launch_ros.actions import Node, PushRosNamespace, SetRemap
 from launch_ros.substitutions import FindPackageShare
+from lekiwi_control.service_events import public_service_event
 from lekiwi_mujoco.hardware_config import load_hardware_config
 import yaml
 
@@ -228,15 +229,19 @@ def _launch_actions(context, prefix):
     # (found the hard way - see battery_monitor.launch.py's own module docstring).
     if hardware['battery_monitor']:
         pkg_ina260 = FindPackageShare('ina260_battery_monitor').perform(context)
-        actions.append(
-            include(
-                pkg_ina260,
-                'launch/battery_monitor.launch.py',
-                {
-                    'battery_overrides_file': f'{pkg_bringup}/config/battery_overrides.yaml',
-                },
-            )
+        # The included nodes are not ours to edit: remap their services' hidden events for the
+        # include's scope only (SetRemap is scoped by the group).
+        battery_overrides = f'{pkg_bringup}/config/battery_overrides.yaml'
+        battery = include(
+            pkg_ina260,
+            'launch/battery_monitor.launch.py',
+            {'battery_overrides_file': battery_overrides},
         )
+        remaps = [
+            SetRemap(*public_service_event(service))
+            for service in ('battery_low', 'battery_critical', 'battery_full', 'charger_connected')
+        ]
+        actions.append(GroupAction([*remaps, battery]))
 
     # Start the fitted Gemini 2 via the local driver launch.
     if hardware['gemini2']:
