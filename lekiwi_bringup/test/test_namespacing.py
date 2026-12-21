@@ -508,7 +508,7 @@ def test_nav2_override_file_matches_this_robot(ns):
 
 
 @pytest.mark.parametrize(
-    'case, name',
+    'case, name, package',
     [
         ('control', 'ros2_control_node', 'controller_manager'),
         ('control_sim', 'ros2_control_node', 'mujoco_ros2_control'),
