@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 from lekiwi_navigation.waypoint_recorder_node import WaypointRecorderNode
 import pytest
+from std_srvs.srv import SetBool
 
 # rclpy is initialized by conftest.py (session-scoped, idempotent).
 
@@ -69,3 +70,21 @@ def test_only_two_or_more_waypoints_loop(node, count, passes):
     node._number_of_loops = 0
     node._waypoints = [object()] * count
     assert node._total_passes() == passes
+
+
+class TestEstop:
+
+    def test_a_patrol_start_is_refused_while_e_stopped_and_a_stop_is_not(self, node):
+        node._estop.active = True
+        node._start_patrol = MagicMock()
+        node._stop_patrol = MagicMock(side_effect=lambda response: response)
+        result = node._handle_set_following(SetBool.Request(data=True), SetBool.Response())
+        assert result.success is False and 'emergency stop' in result.message
+        node._start_patrol.assert_not_called()
+        node._handle_set_following(SetBool.Request(data=False), SetBool.Response())
+        node._stop_patrol.assert_called_once()  # stopping stays possible
+
+    def test_a_patrol_start_goes_through_when_the_e_stop_is_off(self, node):
+        node._start_patrol = MagicMock(side_effect=lambda response: response)
+        node._handle_set_following(SetBool.Request(data=True), SetBool.Response())
+        node._start_patrol.assert_called_once()

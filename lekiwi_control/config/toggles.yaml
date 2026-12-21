@@ -6,6 +6,9 @@
       trigger_service: emergency_stop_toggle
       target_service: emergency_stop
       initial_state: false
+      # The e-stop state as a latched Bool: twist_switch_node, waypoint_follow and
+      # nav2_send_goal refuse a call while it is on.
+      publish_status_topic: emergency_stop_active
 
     twist_switch:
       trigger_service: twist_switch_toggle
