@@ -33,10 +33,15 @@ def _unwrapped(actions):
 
     if len(actions) != 1 or not isinstance(actions[0], GroupAction):
         return actions
+    flat = []
+    for a in actions[0].get_sub_entities():
+        # A nested group (the battery include with its service-event remaps) is flattened too.
+        flat.extend(a.get_sub_entities() if isinstance(a, GroupAction) else [a])
     return [
         a
-        for a in actions[0].get_sub_entities()
-        if not type(a).__name__.startswith(('Push', 'Pop', 'SetLaunchConfiguration'))
+        for a in flat
+        # Also drops SetLaunchConfiguration and SetRemap.
+        if not type(a).__name__.startswith(('Push', 'Pop', 'Set'))
     ]
 
 

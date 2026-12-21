@@ -511,23 +511,23 @@ def test_nav2_override_file_matches_this_robot(ns):
 @pytest.mark.parametrize(
     'case, name',
     [
-        ('control', 'ros2_control_node'),
-        ('control_sim', 'ros2_control_node'),
-        ('control', 'control_support_node'),
-        ('nav2_processes', 'waypoint_recorder_node'),
-        ('nav2_processes', 'nav2_target_node'),
-        ('slam', 'map_saver_node'),
-        ('audio', 'indicator_node'),
+        ('control', 'ros2_control_node', 'controller_manager'),
+        ('control_sim', 'ros2_control_node', 'mujoco_ros2_control'),
+        ('control', 'control_support_node', None),
+        ('nav2_processes', 'waypoint_recorder_node', None),
+        ('nav2_processes', 'nav2_target_node', None),
+        ('slam', 'map_saver_node', None),
+        ('audio', 'indicator_node', None),
     ],
 )
-def test_service_events_are_visible(case, name, ns):
+def test_service_events_are_visible(case, name, package, ns):
     """
     Check that nodes publishing or reading service events use the visible topic names.
 
     ROS hides `<service>/_service_event`; a client such as the Foxglove bridge only sees it
     as `<service>/service_event`. Every node on either end must carry the same remappings.
     """
-    assert set(remaps(node(case, ns, name))) == EVENT_REMAPS
+    assert set(remaps(node(case, ns, name, package))) == EVENT_REMAPS
 
 
 def test_service_event_remappings_are_relative_and_cover_the_services():
