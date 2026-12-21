@@ -6,6 +6,7 @@ import signal
 
 from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseStamped, TransformStamped, TwistStamped
+from lekiwi_control.estop_watch import ESTOP_REFUSAL, EstopWatch
 from nav2_msgs.action import NavigateToPose
 import rclpy
 from rclpy.action import ActionClient
@@ -29,6 +30,7 @@ class Nav2TargetNode(Node):
 
     def __init__(self):
         super().__init__('nav2_target_node')
+        self._estop = EstopWatch(self)
         defaults = {
             'map_frame': 'map',
             'base_frame': 'base_footprint',
@@ -186,6 +188,9 @@ class Nav2TargetNode(Node):
 
     def _submit_goal_pose(self, x, y, yaw):
         """Send one map pose through Nav2 and make it the visible target draft."""
+        if self._estop.active:  # for the service and for a goal from outside alike
+            self.get_logger().warning(f'Goal not sent: {ESTOP_REFUSAL}')
+            return False, ESTOP_REFUSAL
         if self._mode is not True:
             return False, 'Nav2 mode must be confirmed before sending a goal.'
         if not all(math.isfinite(value) for value in (x, y, yaw)):

@@ -84,7 +84,7 @@ With `diagnostics:=true` on real hardware, the motor diagnostics node (and the I
 
 **`control.yaml`** sets the controller manager and the `OmniWheelDriveController`: three wheels at 60°, 180° and 300°, robot radius and wheel radius. The MuJoCo model reads its wheel geometry from here too. The controller enforces no speed limits.
 
-Button **8 (right joystick press)** calls `/nav2_send_goal` (`std_srvs/srv/SetBool`, `data: true`), with no L1 modifier. The target node accepts it only in Nav2 mode with an initialized target and no pending or active goal.
+Button **8 (right joystick press)** calls `/nav2_send_goal` (`std_srvs/srv/SetBool`, `data: true`), with no L1 modifier. The target node accepts it only in Nav2 mode with an initialized target and no pending or active goal, and not while the emergency stop is on.
 
 ## How it works
 
@@ -92,8 +92,8 @@ Velocity commands take one path: `joy_teleop` publishes on `/cmd_vel_teleop`, Na
 
 | Node | What it does |
 |------|--------------|
-| `twist_switch_node` | Selects between teleop and Nav2 commands through the `/twist_switch` service, and drops commands containing NaN or infinity |
-| `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch` and `/waypoint_follow` flip on each press, and stay in sync when the services are called from elsewhere. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/_service_event` replays it) |
+| `twist_switch_node` | Selects between teleop and Nav2 commands through the `/twist_switch` service, and drops commands containing NaN or infinity. While the emergency stop is on (the latched `emergency_stop_active` topic, parameter `estop_status_topic`; empty switches the check off) it refuses a switch (`success: false`) and forwards nothing, so no command waits for the release |
+| `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch` and `/waypoint_follow` flip on each press, and stay in sync when the services are called from elsewhere. A toggle with `publish_status_topic` also publishes its state as a latched `Bool`; `toggles.yaml` sets `emergency_stop_active` for the e-stop. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/_service_event` replays it) |
 | `collision_toggle_node` | While the R1 button is held, disables the collision monitor's predictive stop; releasing it re-enables it |
 
 What the joystick buttons call. Three of them go through `bool_toggle_node`; the others call the target service directly; R1 only acts while held:

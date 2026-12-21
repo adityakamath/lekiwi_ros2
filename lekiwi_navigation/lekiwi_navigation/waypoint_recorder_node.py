@@ -68,6 +68,7 @@ import signal
 from action_msgs.msg import GoalStatus, GoalStatusArray
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import PoseStamped
+from lekiwi_control.estop_watch import ESTOP_REFUSAL, EstopWatch
 from lekiwi_navigation.util_tf_on_demand import lookup_transform
 from nav2_msgs.action import FollowWaypoints, NavigateToPose
 from nav_msgs.msg import Path
@@ -123,6 +124,7 @@ class WaypointRecorderNode(Node):
         services.
         """
         super().__init__('waypoint_recorder_node')
+        self._estop = EstopWatch(self)
 
         self.declare_parameter('number_of_loops', 0)
         self.declare_parameter('frame_id', 'map')
@@ -312,6 +314,11 @@ class WaypointRecorderNode(Node):
     def _handle_set_following(self, request: SetBool.Request, response: SetBool.Response):
         """Dispatch to _start_patrol or _stop_patrol based on request.data."""
         if request.data:
+            if self._estop.active:  # a stop is always allowed, a start is not
+                response.success = False
+                response.message = ESTOP_REFUSAL
+                self.get_logger().warning(f'Patrol not started: {ESTOP_REFUSAL}')
+                return response
             return self._start_patrol(response)
         return self._stop_patrol(response)
 

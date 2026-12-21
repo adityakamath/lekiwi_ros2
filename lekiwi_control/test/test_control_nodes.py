@@ -17,10 +17,15 @@ from unittest.mock import MagicMock
 from geometry_msgs.msg import Twist, TwistStamped
 from lekiwi_control.bool_toggle_node import BoolToggle
 from lekiwi_control.collision_toggle_node import CollisionToggleNode
+from lekiwi_control.estop_watch import EstopWatch, LATCHED_BOOL_QOS
 from lekiwi_control.twist_switch_node import TeleopSwitchNode
 import pytest
 import rclpy
+from rclpy.executors import SingleThreadedExecutor
+from rclpy.parameter import Parameter
 from sensor_msgs.msg import Joy
+from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 
 # rclpy is initialized by conftest.py (session-scoped, idempotent).
 
@@ -153,6 +158,76 @@ class TestTwistSwitchCb:
         assert result.success is True
 
 
+class TestTwistSwitchEstop:
+    """While the e-stop is on, the switch refuses a mode change and forwards nothing."""
+
+    def test_refuses_the_switch_and_forwards_nothing_until_the_release(self, switch_node):
+        published = []
+        switch_node._pub.publish = published.append
+        switch_node._estop._on_status(Bool(data=True))
+
+        result = switch_node._switch_cb(SetBool.Request(data=True), SetBool.Response())
+        assert result.success is False and 'emergency stop' in result.message
+        assert switch_node._switched is False  # the mode did not change
+        switch_node._handle(TwistStamped(), switched=False, in_stamped=True)
+        assert published == []
+
+        switch_node._estop._on_status(Bool(data=False))
+        result = switch_node._switch_cb(SetBool.Request(data=True), SetBool.Response())
+        assert result.success is True and switch_node._switched is True
+        switch_node._handle(TwistStamped(), switched=True, in_stamped=True)
+        assert len(published) == 1
+
+
+def _spin(nodes, done, timeout=5.0):
+    executor = SingleThreadedExecutor()
+    for node in nodes:
+        executor.add_node(node)
+    try:
+        import time
+
+        deadline = time.monotonic() + timeout
+        while not done() and time.monotonic() < deadline:
+            executor.spin_once(timeout_sec=0.05)
+    finally:
+        for node in nodes:
+            executor.remove_node(node)
+    return done()
+
+
+class TestEstopWatch:
+    """EstopWatch follows the latched status topic, and an empty topic turns it off."""
+
+    def test_follows_the_latched_status_topic_and_learns_it_late(self):
+        publisher_node = rclpy.create_node('test_estop_watch_pub')
+        watcher_node = rclpy.create_node('test_estop_watch_sub')
+        try:
+            publisher = publisher_node.create_publisher(
+                Bool, 'emergency_stop_active', LATCHED_BOOL_QOS
+            )
+            publisher.publish(Bool(data=True))  # published before the watcher exists
+            watch = EstopWatch(watcher_node)
+            assert watch.active is False  # unknown until the first message
+            assert _spin([publisher_node, watcher_node], lambda: watch.active)
+            publisher.publish(Bool(data=False))
+            assert _spin([publisher_node, watcher_node], lambda: not watch.active)
+        finally:
+            publisher_node.destroy_node()
+            watcher_node.destroy_node()
+
+    def test_an_empty_topic_switches_it_off(self):
+        node = rclpy.create_node(
+            'test_estop_watch_off',
+            parameter_overrides=[Parameter('estop_status_topic', value='')],
+        )
+        try:
+            watch = EstopWatch(node)
+            assert node.count_subscribers('emergency_stop_active') == 0
+            assert watch.active is False
+        finally:
+            node.destroy_node()
+
+
 # ── BoolToggle state machine ──────────────────────────────────────────────────
 
 
@@ -173,6 +248,43 @@ class TestBoolToggleState:
         node = rclpy.create_node('test_bool_toggle_state_true')
         try:
             toggle = BoolToggle(node, 'test2', '/trigger2', '/target2', initial_state=True)
+            assert toggle._active is True
+        finally:
+            node.destroy_node()
+
+
+class TestBoolToggleStatusTopic:
+    """A toggle with publish_status_topic publishes its state, latched, on every change."""
+
+    def test_publishes_the_initial_state_and_each_change(self):
+        node = rclpy.create_node('test_toggle_status')
+        watcher = rclpy.create_node('test_toggle_status_watcher')
+        seen = []
+        try:
+            toggle = BoolToggle(
+                node,
+                'status',
+                '/status_trigger',
+                '/status_target',
+                initial_state=False,
+                publish_status_topic='status_active',
+            )
+            watcher.create_subscription(
+                Bool, 'status_active', lambda msg: seen.append(msg.data), LATCHED_BOOL_QOS
+            )
+            assert _spin([node, watcher], lambda: seen == [False])
+            toggle._set_active(True)
+            assert _spin([node, watcher], lambda: seen == [False, True])
+        finally:
+            node.destroy_node()
+            watcher.destroy_node()
+
+    def test_publishes_nothing_without_a_status_topic(self):
+        node = rclpy.create_node('test_toggle_no_status')
+        try:
+            toggle = BoolToggle(node, 'quiet', '/quiet_trigger', '/quiet_target', False)
+            assert toggle._status_pub is None
+            toggle._set_active(True)  # must not raise
             assert toggle._active is True
         finally:
             node.destroy_node()
@@ -253,6 +365,9 @@ class TestBoolToggleNodeConfig:
         assert 'emergency_stop' in toggle_names
         assert 'twist_switch' in toggle_names
         assert 'waypoint_follow' in toggle_names
+        # The e-stop state is published for the nodes that refuse a call while it is on.
+        estop = cfg['/**/bool_toggle_node']['ros__parameters']['emergency_stop']
+        assert estop['publish_status_topic'] == 'emergency_stop_active'
 
 
 # ── CollisionToggleNode ─────────────────────────────────────────────────────

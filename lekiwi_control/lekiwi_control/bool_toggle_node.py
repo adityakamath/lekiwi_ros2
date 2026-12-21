@@ -24,11 +24,16 @@ Parameters
     <name>.target_service     string    Service this node calls (std_srvs/srv/SetBool)
     <name>.initial_state      bool      Assumed starting state, used until a real state event
                                          arrives (default: false)
+    <name>.publish_status_topic string  Latched std_msgs/Bool that follows the state (default:
+                                         '' = none). The e-stop sets it to emergency_stop_active,
+                                         which twist_switch_node, waypoint_follow and
+                                         nav2_send_goal read to refuse a call while it is on.
 
 """
 
 import signal
 
+from lekiwi_control.estop_watch import LATCHED_BOOL_QOS
 import rclpy
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.duration import Duration
@@ -37,6 +42,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, LivelinessPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.signals import SignalHandlerOptions
 from service_msgs.msg import ServiceEventInfo
+from std_msgs.msg import Bool
 from std_srvs.srv import SetBool, SetBool_Event, Trigger
 
 # Matches the QoS that /emergency_stop, /twist_switch, and /waypoint_follow configure on their
@@ -66,12 +72,21 @@ class BoolToggle:
         trigger_service: str,
         target_service: str,
         initial_state: bool,
+        publish_status_topic: str = '',
     ):
         """Create the Trigger server and SetBool client for this toggle."""
         self._node = node
         self._name = name
         self._active = initial_state
         self._target_service = target_service
+
+        # The state as a latched Bool, for a node that cannot read the introspection events.
+        self._status_pub = None
+        if publish_status_topic:
+            self._status_pub = node.create_publisher(
+                Bool, publish_status_topic, LATCHED_BOOL_QOS
+            )
+            self._status_pub.publish(Bool(data=initial_state))
 
         # Needs its own reentrant group, not the default - the Trigger handler below calls
         # and awaits this same client, so the default group would hang after the first call.
@@ -171,7 +186,13 @@ class BoolToggle:
                     f"toggle '{self._name}': synced to {self._target_service} -> "
                     f'{"ACTIVE" if request_value else "INACTIVE"}'
                 )
-            self._active = request_value
+            self._set_active(request_value)
+
+    def _set_active(self, value: bool) -> None:
+        """Remember the state and publish it when the toggle has a status topic."""
+        self._active = value
+        if self._status_pub is not None:
+            self._status_pub.publish(Bool(data=value))
 
     async def _handle_trigger(
         self,
@@ -212,7 +233,7 @@ class BoolToggle:
 
         # Only commit the flip once the target has confirmed it - keeps this node's belief
         # from drifting from the target's actual state on a failed call.
-        self._active = new_state
+        self._set_active(new_state)
         response.success = True
         response.message = f"toggle '{self._name}' -> {'ACTIVE' if new_state else 'INACTIVE'}"
         self._node.get_logger().info(response.message)
@@ -236,16 +257,25 @@ class BoolToggleNode(Node):
             self.declare_parameter(f'{name}.trigger_service', '')
             self.declare_parameter(f'{name}.target_service', '')
             self.declare_parameter(f'{name}.initial_state', False)
+            self.declare_parameter(f'{name}.publish_status_topic', '')
 
             trigger_service = self.get_parameter(f'{name}.trigger_service').value
             target_service = self.get_parameter(f'{name}.target_service').value
             initial_state = self.get_parameter(f'{name}.initial_state').value
+            publish_status_topic = self.get_parameter(f'{name}.publish_status_topic').value
 
             if not trigger_service or not target_service:
                 raise ValueError(f"toggle '{name}' is missing trigger_service or target_service")
 
             self._toggles.append(
-                BoolToggle(self, name, trigger_service, target_service, initial_state)
+                BoolToggle(
+                    self,
+                    name,
+                    trigger_service,
+                    target_service,
+                    initial_state,
+                    publish_status_topic,
+                )
             )
 
         if not self._toggles:

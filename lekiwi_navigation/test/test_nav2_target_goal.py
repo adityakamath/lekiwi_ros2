@@ -62,6 +62,17 @@ def test_submission_preconditions(tracker, mode, pose, ready):
     tracker._nav_client.send_goal_async.assert_not_called()
 
 
+def test_goals_are_refused_while_e_stopped_from_the_service_and_from_outside(tracker):
+    tracker._estop.active = True
+    result = send(tracker)
+    assert not result.success and 'emergency stop' in result.message
+    tracker._on_external_goal(map_goal())
+    tracker._nav_client.send_goal_async.assert_not_called()
+    tracker._estop.active = False  # the release
+    assert send(tracker).success
+    tracker._nav_client.send_goal_async.assert_called_once()
+
+
 def test_snapshot_and_busy_slot_survive_edit_and_mode_change(tracker):
     assert send(tracker).success
     goal = tracker._nav_client.send_goal_async.call_args.args[0]

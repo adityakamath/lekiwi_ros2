@@ -110,7 +110,7 @@ The waypoint patrol is driven by three `SetBool` services, bound to joystick but
 | Service | What it does |
 |---------|--------------|
 | `/record_waypoint` | Records the robot's current pose as the next waypoint; while patrolling, it joins at the start of the next loop |
-| `/waypoint_follow` | `true` starts or resumes the patrol (looping per `wp_loops`), `false` pauses it |
+| `/waypoint_follow` | `true` starts or resumes the patrol (looping per `wp_loops`), `false` pauses it. A start is refused while the emergency stop is on (`emergency_stop_active`); a pause is always accepted |
 | `/reset_waypoints` | Cancels the patrol and clears all waypoints |
 
 ```mermaid
@@ -167,7 +167,7 @@ stateDiagram-v2
 
 **Nav2 mode.** On the switch to Nav2 the node converts the target to a map pose once and publishes `map -> nav2_target`. It then edits the target from `/cmd_vel_teleop`: X/Y are translation relative to the target's heading and angular Z rotates it, at up to 2× the base teleop limits (0.4 m/s in X/Y, 1.6 rad/s in yaw). Commands expire after `command_timeout`, and a mode change clears held input. Returning to teleop reattaches the target without changing navigation.
 
-The node follows the mode from `/twist_switch/_service_event`. Until it has seen a successful mode change it shows the target but does not edit (`waiting_for_mode`); it does not call the switch service. If the map TF is missing at the switch, it waits (`waiting_for_map_transform`).
+While the emergency stop is on (the latched `emergency_stop_active` topic), `/nav2_send_goal` and a goal on `nav2_target_goal_input` are refused with `success: false`. The node follows the mode from `/twist_switch/_service_event`. Until it has seen a successful mode change it shows the target but does not edit (`waiting_for_mode`); it does not call the switch service. If the map TF is missing at the switch, it waits (`waiting_for_map_transform`).
 
 **Topics.**
 
