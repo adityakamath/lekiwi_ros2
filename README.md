@@ -13,7 +13,7 @@ ROS 2 software stack for the LeKiwi 3-wheel omnidirectional mobile robot. It pro
 
 ## ⚠️ Safety and Warnings
 
-**This is a real, motorized robot with no hardwired physical emergency stop.** `/emergency_stop` is a software service call (toggled via joystick button or Foxglove) that tells the hardware interface to stop issuing motor commands. It is not a hardware kill switch, and it will not help if the software stack itself has hung, crashed, or lost connection to the joystick.
+**This is a real, motorized robot with no hardwired physical emergency stop.** `/emergency_stop` is a software service call (toggled via joystick button or Foxglove) that tells the hardware interface to stop issuing motor commands. While it is on, `/twist_switch` refuses a mode change, `/waypoint_follow` refuses a start and `/nav2_send_goal` refuses a goal (`success: false`, with the reason), and no velocity command is forwarded; the state is the latched `emergency_stop_active` topic. It is not a hardware kill switch, and it will not help if the software stack itself has hung, crashed, or lost connection to the joystick.
 
 This repository is a work in progress and includes experimental and AI-generated content. Expect breaking changes. No warranty, express or implied — see [LICENSE](LICENSE).
 
