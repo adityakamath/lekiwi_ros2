@@ -21,44 +21,34 @@ def node():
     n.destroy_node()
 
 
-class TestOnNavFeedbackGuard:
-
-    def test_ignored_when_not_patrolling(self, node):
-        node._goal_handle = None
-        msg = MagicMock()
-        node._on_nav_feedback(msg)
-        assert node._latest_nav_feedback is None
-
-    def test_ignored_while_paused_for_detour(self, node):
-        node._goal_handle = MagicMock()
-        node._resume_timer = MagicMock()
-        msg = MagicMock()
-        node._on_nav_feedback(msg)
-        assert node._latest_nav_feedback is None
-
-    def test_processed_while_actively_patrolling(self, node):
-        node._goal_handle = MagicMock()
-        node._resume_timer = None
-        node._publish_diagnostics = MagicMock()
-        msg = MagicMock()
-        node._on_nav_feedback(msg)
-        assert node._latest_nav_feedback is msg.feedback
-        node._publish_diagnostics.assert_called_once()
+def test_feedback_is_attributed_only_while_actively_patrolling(node):
+    msg = MagicMock()
+    node._goal_handle = None  # not patrolling
+    node._on_nav_feedback(msg)
+    assert node._latest_nav_feedback is None
+    node._goal_handle = MagicMock()  # paused for a detour
+    node._resume_timer = MagicMock()
+    node._on_nav_feedback(msg)
+    assert node._latest_nav_feedback is None
+    node._resume_timer = None  # actively patrolling
+    node._publish_diagnostics = MagicMock()
+    node._on_nav_feedback(msg)
+    assert node._latest_nav_feedback is msg.feedback
+    node._publish_diagnostics.assert_called_once()
 
 
-class TestRecordFrames:
+def test_frames_default_to_the_unprefixed_names(node):
+    assert node.get_parameter('frame_id').value == 'map'
+    assert node.get_parameter('base_frame').value == 'base_footprint'
 
-    def test_frames_default_to_the_unprefixed_names(self, node):
-        assert node.get_parameter('frame_id').value == 'map'
-        assert node.get_parameter('base_frame').value == 'base_footprint'
 
-    @pytest.mark.parametrize('prefix', ['', 'robot1/'])
-    def test_waypoint_is_recorded_between_the_configured_frames(self, node, prefix):
-        from unittest.mock import patch
+def test_waypoint_is_recorded_between_the_configured_frames(node):
+    from unittest.mock import patch
 
-        from geometry_msgs.msg import TransformStamped
-        from std_srvs.srv import SetBool
+    from geometry_msgs.msg import TransformStamped
+    from std_srvs.srv import SetBool
 
+    for prefix in ('', 'robot1/'):
         node._frame_id = f'{prefix}map'
         node._base_frame = f'{prefix}base_footprint'
         node._goal_handle = None

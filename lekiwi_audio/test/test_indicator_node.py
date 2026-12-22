@@ -33,36 +33,26 @@ class TestPhraseFilenameConsistency:
     and runtime lookup, with no separate manifest file.
     """
 
-    def test_same_hash_for_same_phrase(self):
+    def test_filenames_agree_and_differ_per_phrase(self):
         for phrase in ('Emergency stop enabled', 'Waypoint recorded', 'Error'):
             assert _phrase_filename(phrase) == render_phrase_filename(phrase)
-
-    def test_different_phrases_produce_different_filenames(self):
         assert _phrase_filename('Teleop mode') != _phrase_filename('Autonomous mode')
 
 
 class TestPhraseFor:
 
-    def test_true_success_returns_configured_phrase(self, node):
+    def test_configured_phrases(self, node):
         assert node._phrase_for('emergency_stop', True, True) == 'Emergency stop enabled'
-
-    def test_false_success_returns_configured_phrase(self, node):
         assert node._phrase_for('emergency_stop', False, True) == 'Emergency stop disabled'
 
-    def test_false_with_no_entry_is_silent(self, node):
-        # /record_waypoint's false case is a deliberate no-op (confirmed in the
-        # real handler) - no phrase configured, nothing should be announced.
+    def test_silence_and_error_fallbacks(self, node):
+        # /record_waypoint's false case is a deliberate no-op (confirmed in the real handler) -
+        # no phrase configured, nothing should be announced.
         assert node._phrase_for('record_waypoint', False, True) is None
-
-    def test_true_failure_falls_back_to_configured_error_phrase(self, node):
         assert node._phrase_for('record_waypoint', True, False) == 'Error'
-
-    def test_true_failure_with_no_failure_entry_falls_back_to_generic_error(self, node):
-        # /reset_waypoints has no explicit "failure" key in phrases.yaml -
-        # should still announce something rather than go silent.
+        # /reset_waypoints has no explicit "failure" key in phrases.yaml - should still
+        # announce something rather than go silent.
         assert node._phrase_for('reset_waypoints', True, False) == 'Error'
-
-    def test_unknown_service_is_silent(self, node):
         assert node._phrase_for('/not_a_real_service', True, True) is None
 
 
@@ -95,38 +85,24 @@ _NAV_GOAL_PHRASES = {
 class TestGoalStatusWatcher:
     """GoalStatusWatcher is plain Python - no rclpy Node needed to exercise its logic."""
 
-    def test_succeeded_speaks(self):
+    def test_which_states_speak(self):
         watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
         assert watcher.resolve(_status_array(GoalStatus.STATUS_SUCCEEDED, 1)) == ['Goal reached']
+        assert watcher.resolve(_status_array(GoalStatus.STATUS_ABORTED, 2)) == ['Goal failed']
+        assert watcher.resolve(_status_array(GoalStatus.STATUS_EXECUTING, 3)) == []
+        silent = GoalStatusWatcher('nav_goal', {})  # no phrase entry: silent
+        assert silent.resolve(_status_array(GoalStatus.STATUS_SUCCEEDED, 1)) == []
 
-    def test_aborted_speaks(self):
-        watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
-        assert watcher.resolve(_status_array(GoalStatus.STATUS_ABORTED, 1)) == ['Goal failed']
-
-    def test_executing_is_silent(self):
-        watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
-        assert watcher.resolve(_status_array(GoalStatus.STATUS_EXECUTING, 1)) == []
-
-    def test_missing_phrase_entry_is_silent(self):
-        watcher = GoalStatusWatcher('nav_goal', {})
-        assert watcher.resolve(_status_array(GoalStatus.STATUS_SUCCEEDED, 1)) == []
-
-    def test_same_goal_not_reannounced(self):
+    def test_a_goal_is_announced_once(self):
         watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
         msg = _status_array(GoalStatus.STATUS_SUCCEEDED, 1)
         assert watcher.resolve(msg) == ['Goal reached']
         assert watcher.resolve(msg) == []  # same goal republished - must not double-announce
-
-    def test_different_goals_each_speak(self):
-        watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
-        assert watcher.resolve(_status_array(GoalStatus.STATUS_SUCCEEDED, 1)) == ['Goal reached']
         assert watcher.resolve(_status_array(GoalStatus.STATUS_ABORTED, 2)) == ['Goal failed']
 
-    def test_canceled_goal_with_no_successor_speaks(self):
+    def test_canceled_goals(self):
         watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
         assert watcher.resolve(_status_array(GoalStatus.STATUS_CANCELED, 1)) == ['Goal canceled']
-
-    def test_canceled_goal_superseded_by_active_goal_is_silent(self):
         # A newer goal is already ACCEPTED/EXECUTING alongside the CANCELED one - this is the
         # action server preempting the old goal, not a deliberate stop.
         watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
@@ -135,16 +111,8 @@ class TestGoalStatusWatcher:
             _make_status(GoalStatus.STATUS_CANCELED, 1),
             _make_status(GoalStatus.STATUS_EXECUTING, 2),
         ]
-        assert watcher.resolve(msg) == []
-
-    def test_superseded_cancel_is_not_reannounced_once_successor_finishes(self):
-        watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
-        msg = GoalStatusArray()
-        msg.status_list = [
-            _make_status(GoalStatus.STATUS_CANCELED, 1),
-            _make_status(GoalStatus.STATUS_EXECUTING, 2),
-        ]
         assert watcher.resolve(msg) == []  # goal 1 superseded, marked handled, stays silent
+        # Once the successor finishes, the superseded cancel is not announced again.
         assert watcher.resolve(_status_array(GoalStatus.STATUS_SUCCEEDED, 2)) == ['Goal reached']
 
 

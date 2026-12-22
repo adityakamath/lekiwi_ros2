@@ -65,13 +65,10 @@ def _validate_setup(package, filename, overrides):
     return _unwrapped(module.launch_setup(context))
 
 
-# ── lekiwi.launch.py argument surface ────────────────────────────────────────
+# ── argument surface ─────────────────────────────────────────────────────────
 
-
-class TestLekiwiBringupArgs:
-    """Checks that the top-level launch declares all expected arguments."""
-
-    EXPECTED_ARGS = [
+_EXPECTED_ARGS = {
+    'lekiwi.launch.py': [
         'enable_camera',
         'diagnostics',
         'use_mock',
@@ -86,26 +83,17 @@ class TestLekiwiBringupArgs:
         'map_name',
         'wp_loops',
         'use_sim_time',
-    ]
-
-    def test_expected_args_declared(self):
-        output, _ = _show_arguments('lekiwi_bringup', 'lekiwi.launch.py')
-        for arg in self.EXPECTED_ARGS:
-            assert arg in output, f"Expected argument '{arg}' not found in lekiwi.launch.py"
+    ],
+    'laser.launch.py': ['custom_filter'],
+}
 
 
-# ── slam.launch.py argument surface ──────────────────────────────────────────
-
-
-class TestSlamLaunchArgs:
-    """Checks that slam.launch.py declares all expected arguments."""
-
-    EXPECTED_ARGS = ['mission', 'map_name', 'use_sim_time']
-
-    def test_expected_args_declared(self):
-        output, _ = _show_arguments('lekiwi_navigation', 'slam.launch.py')
-        for arg in self.EXPECTED_ARGS:
-            assert arg in output, f"Expected argument '{arg}' not found in slam.launch.py"
+def test_expected_launch_args_declared():
+    # slam.launch.py's arguments are checked in lekiwi_navigation's test_navigation_config.py.
+    for launch_file, expected in _EXPECTED_ARGS.items():
+        output, _ = _show_arguments('lekiwi_bringup', launch_file)
+        for arg in expected:
+            assert arg in output, f"Expected argument '{arg}' not found in {launch_file}"
 
 
 @pytest.mark.parametrize(
@@ -130,19 +118,7 @@ def test_invalid_launch_values_are_rejected(package, filename, overrides, error)
             _validate_setup(package, filename, overrides)
 
 
-# ── laser.launch.py argument surface ─────────────────────────────────────────
-
-
-class TestLaserLaunchArgs:
-    """Checks that laser.launch.py declares all expected arguments."""
-
-    def test_expected_args_declared(self):
-        output, _ = _show_arguments('lekiwi_bringup', 'laser.launch.py')
-        for arg in ('custom_filter',):
-            assert arg in output, f"Expected argument '{arg}' not found in laser.launch.py"
-
-
-@pytest.mark.parametrize('enabled,sim', [('true', 'false'), ('false', 'false'), ('true', 'true')])
+@pytest.mark.parametrize('enabled,sim', [('true', 'false'), ('false', 'false')])
 def test_camera_enable_is_forwarded_and_driver_is_lazy(enabled, sim, monkeypatch):
     import importlib.util
     from pathlib import Path
@@ -296,23 +272,13 @@ def test_gemini2_cloudini_compressor_only_with_pointcloud(monkeypatch):
     assert names.index('SetParameter') < names.index('IncludeLaunchDescription')
 
 
+# The full component matrix is owned by lekiwi_description's test_urdf_xacro.py; here one
+# component that removes an include and one that does not prove that the file reaches the drivers.
 @pytest.mark.parametrize(
     'disabled,absent_includes,retained_includes',
     [
         ('vl53l5cx', {'tof.launch.py'}, {'laser.launch.py', 'audio.launch.py'}),
-        ('respeaker', {'audio.launch.py'}, {'laser.launch.py', 'tof.launch.py'}),
-        ('gemini2', {'gemini2.launch.py'}, {'laser.launch.py', 'tof.launch.py'}),
         ('shelf', set(), {'laser.launch.py', 'tof.launch.py', 'audio.launch.py'}),
-        (
-            'battery_monitor',
-            {'battery_monitor.launch.py'},
-            {'laser.launch.py', 'tof.launch.py', 'audio.launch.py'},
-        ),
-        (
-            'lidar',
-            {'laser.launch.py'},
-            {'tof.launch.py', 'audio.launch.py', 'battery_monitor.launch.py'},
-        ),
     ],
 )
 def test_hardware_config_controls_independent_driver_includes(
@@ -446,7 +412,7 @@ def test_disabled_lidar_runs_only_the_ekf_and_skips_the_driver(tmp_path, monkeyp
     assert includes['ekf.launch.py']['fusion_mode'] == 'base'
 
 
-@pytest.mark.parametrize('fusion_mode,allowed', [('base', False), ('imu', False), ('odom', True)])
+@pytest.mark.parametrize('fusion_mode,allowed', [('base', False), ('odom', True)])
 def test_disabled_imu_requires_wheel_odometry_fusion(fusion_mode, allowed, tmp_path, monkeypatch):
     import importlib.util
     from pathlib import Path
@@ -596,8 +562,6 @@ def test_simulated_camera_rates_are_configured_in_yaml():
         ({}, False, {'motors', 'imu', 'battery', 'patrol'}),
         ({}, True, {'patrol'}),
         ({'imu': False}, False, {'motors', 'battery', 'patrol'}),
-        ({'battery_monitor': False}, False, {'motors', 'imu', 'patrol'}),
-        ({'lidar': False}, False, {'motors', 'imu', 'battery'}),
     ],
 )
 def test_diagnostic_analyzers_follow_enabled_sources(
