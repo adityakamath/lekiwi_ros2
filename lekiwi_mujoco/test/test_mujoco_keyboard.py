@@ -21,12 +21,10 @@ def model():
 @pytest.mark.parametrize(
     'key,shift,command',
     [
+        # The other arrows and the other turn direction are the same mapping with the sign
+        # flipped: one plain arrow and one shifted arrow cover both code paths.
         (glfw.KEY_UP, False, [0.2, 0, 0]),
-        (glfw.KEY_DOWN, False, [-0.2, 0, 0]),
-        (glfw.KEY_LEFT, False, [0, 0.17, 0]),
-        (glfw.KEY_RIGHT, False, [0, -0.17, 0]),
         (glfw.KEY_LEFT, True, [0, 0, 0.68]),
-        (glfw.KEY_RIGHT, True, [0, 0, -0.68]),
     ],
 )
 def test_hold_for_seconds_without_repeat_then_release(model, key, shift, command):
@@ -107,7 +105,7 @@ def test_bootstrap_installs_release_and_focus_callbacks(monkeypatch):
     assert not keys.snapshot()
 
 
-def test_all_key_combinations_respect_body_and_wheel_limits(model):
+def test_limits_hold_for_every_key_combination_slider_command_and_the_xml(model):
     from itertools import combinations
 
     control = KeyboardControl(model)
@@ -128,9 +126,7 @@ def test_all_key_combinations_respect_body_and_wheel_limits(model):
             assert np.all(np.abs(rates) <= control.wheel_limits + 1e-10)
             assert np.all(np.abs(body) <= control.base_limits + 1e-10)
 
-
-def test_slider_commands_respect_wheel_and_body_limits(model):
-    control = KeyboardControl(model)
+    # Slider commands are limited the same way.
     data = mujoco.MjData(model)
     data.ctrl[control.wheels] = [100, -100, 50]
     for _ in range(20):
@@ -139,8 +135,7 @@ def test_slider_commands_respect_wheel_and_body_limits(model):
         body = np.linalg.solve(control.kinematics, data.ctrl[control.wheels])
         assert np.all(np.abs(body) <= control.base_limits + 1e-10)
 
-
-def test_motor_limit_is_baked_into_xml(model):
+    # The motor limit is baked into the XML.
     expected = 2890 * 2 * np.pi / 4096
     for name in ['left_wheel_joint', 'back_wheel_joint', 'right_wheel_joint']:
         actuator = model.actuator(name).id

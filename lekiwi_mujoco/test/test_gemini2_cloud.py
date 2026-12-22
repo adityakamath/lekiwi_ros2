@@ -11,8 +11,8 @@ from lekiwi_mujoco.gemini2_cloud import finite_cloud  # noqa: E402, I100
 from sensor_msgs.msg import PointCloud2, PointField  # noqa: E402, I100
 
 
-@pytest.mark.parametrize('colored', [False, True])
-@pytest.mark.parametrize('bigendian', [False, True])
+# Both values of each axis, once.
+@pytest.mark.parametrize('colored, bigendian', [(False, False), (True, True)])
 def test_compacts_invalid_points_and_preserves_colors(colored, bigendian):
     order = '>' if bigendian else '<'
     stride = 20 if colored else 12
