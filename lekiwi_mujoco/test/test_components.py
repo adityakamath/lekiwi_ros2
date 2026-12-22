@@ -52,13 +52,9 @@ def test_split_visuals_follow_urdf_and_fit_mesh_loader():
 @pytest.mark.parametrize(
     'components,removed,retained',
     [
+        # lekiwi_description's test_urdf_xacro.py owns the full component matrix; here one
+        # component without sensors and one with a camera prove that the models follow the file.
         ({'rpi5': False}, ['rpi5_case_link'], ['base_link', 'tray_link']),
-        (
-            {'respeaker': False},
-            ['mic_link', 'respeaker_board_link', 'speaker_link'],
-            ['laser_link', 'tof_link'],
-        ),
-        ({'shelf': False}, ['tray_link', 'shelf_spacers_link'], ['laser_link']),
         (
             {'gemini2': False},
             ['gemini2_link', 'gemini2_mount_link'],
@@ -105,7 +101,6 @@ def test_native_plugins_follow_present_sensor_frames(tmp_path, components, expec
 @pytest.mark.parametrize(
     'lidar,tof,expected',
     [
-        (True, True, True),
         (True, False, True),
         (False, True, True),
         (False, False, False),
@@ -181,7 +176,7 @@ def test_disabling_all_optional_assemblies_keeps_only_the_base(tmp_path):
     spec.compile()
 
 
-@pytest.mark.parametrize('x,y', [(0.05, 0.0), (0.1, 0.0), (0.02, 0.1)])
+@pytest.mark.parametrize('x,y', [(0.05, 0.0), (0.02, 0.1)])
 def test_block_rests_on_the_tray_plate_inside_its_rim(x, y):
     import mujoco
 

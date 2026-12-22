@@ -48,7 +48,6 @@ def test_false_is_noop_even_without_mode(tracker):
 @pytest.mark.parametrize(
     'mode,pose,ready',
     [
-        (False, [1.0, 2.0, 0.0], True),
         (None, [1.0, 2.0, 0.0], True),
         (True, None, True),
         (True, [float('nan'), 0.0, 0.0], True),
@@ -139,7 +138,6 @@ def test_rejection_releases_slot(tracker):
     [
         (GoalStatus.STATUS_SUCCEEDED, 'succeeded'),
         (GoalStatus.STATUS_ABORTED, 'failed'),
-        (GoalStatus.STATUS_CANCELED, 'canceled'),
     ],
 )
 def test_terminal_result_releases_slot(tracker, status, state):

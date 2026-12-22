@@ -38,8 +38,8 @@ def switch_node():
 class TestTwistSwitchConvert:
     """Tests for the Twist/TwistStamped conversion logic."""
 
-    def test_twist_to_twiststamped(self, switch_node):
-        """Twist input → TwistStamped output: header is added."""
+    def test_every_combination_of_input_and_output_type(self, switch_node):
+        # Twist -> TwistStamped: the header is added.
         switch_node._output_stamped = True
         twist = Twist()
         twist.linear.x = 0.5
@@ -48,29 +48,24 @@ class TestTwistSwitchConvert:
         assert result.twist.linear.x == 0.5
         assert result.header.frame_id == switch_node._frame_id
 
-    def test_twiststamped_to_twist(self, switch_node):
-        """Convert TwistStamped input → Twist output: header is stripped."""
-        switch_node._output_stamped = False
-        ts = TwistStamped()
-        ts.twist.linear.y = 0.3
-        result = switch_node._convert(ts, in_stamped=True)
-        assert isinstance(result, Twist)
-        assert result.linear.y == 0.3
-
-    def test_twiststamped_to_twiststamped(self, switch_node):
-        """Convert TwistStamped → TwistStamped: frame_id is refreshed."""
-        switch_node._output_stamped = True
-        ts = TwistStamped()
-        ts.twist.angular.z = 1.0
-        ts.header.frame_id = 'old_frame'
-        result = switch_node._convert(ts, in_stamped=True)
+        # TwistStamped -> TwistStamped: the frame_id is refreshed.
+        stamped = TwistStamped()
+        stamped.twist.angular.z = 1.0
+        stamped.header.frame_id = 'old_frame'
+        result = switch_node._convert(stamped, in_stamped=True)
         assert isinstance(result, TwistStamped)
         assert result.header.frame_id == switch_node._frame_id
         assert result.twist.angular.z == 1.0
 
-    def test_twist_to_twist_passthrough(self, switch_node):
-        """Twist → Twist: message is returned unchanged."""
+        # TwistStamped -> Twist: the header is stripped.
         switch_node._output_stamped = False
+        stamped = TwistStamped()
+        stamped.twist.linear.y = 0.3
+        result = switch_node._convert(stamped, in_stamped=True)
+        assert isinstance(result, Twist)
+        assert result.linear.y == 0.3
+
+        # Twist -> Twist: the message is returned unchanged.
         twist = Twist()
         twist.linear.x = 0.1
         result = switch_node._convert(twist, in_stamped=False)
@@ -81,10 +76,16 @@ class TestTwistSwitchConvert:
 class TestTwistSwitchHandle:
     """Tests for the topic selection gate logic."""
 
-    @pytest.mark.parametrize('bad', [float('nan'), float('inf'), -float('inf')])
-    @pytest.mark.parametrize('stamped', [False, True])
+    # Every bad value and field takes the same branch of _handle: two values, both message
+    # types, and the field rotating through a linear and an angular component are enough.
     @pytest.mark.parametrize(
-        'field', ['linear.x', 'linear.y', 'linear.z', 'angular.x', 'angular.y', 'angular.z']
+        'bad, stamped, field',
+        [
+            (float('nan'), False, 'linear.x'),
+            (float('inf'), False, 'angular.z'),
+            (float('nan'), True, 'angular.x'),
+            (-float('inf'), True, 'linear.z'),
+        ],
     )
     def test_nonfinite_velocity_is_rejected(self, switch_node, bad, stamped, field):
         switch_node._switched = False
@@ -96,61 +97,29 @@ class TestTwistSwitchHandle:
         switch_node._handle(message, switched=False, in_stamped=stamped)
         switch_node._pub.publish.assert_not_called()
 
-    def test_default_input_forwarded_when_not_switched(self, switch_node):
-        """Messages from the default input (switched=False) are forwarded when not switched."""
-        switch_node._switched = False
+    @pytest.mark.parametrize('switched', [False, True])
+    def test_only_the_selected_input_is_forwarded(self, switch_node, switched):
+        """Messages are forwarded only from the input that matches the current mode."""
+        switch_node._switched = switched
         published = []
         switch_node._pub.publish = lambda msg: published.append(msg)
-        ts = TwistStamped()
-        switch_node._handle(ts, switched=False, in_stamped=True)
-        assert len(published) == 1
-
-    def test_switched_input_blocked_when_not_switched(self, switch_node):
-        """Messages from the switched input are blocked when mode is default."""
-        switch_node._switched = False
-        published = []
-        switch_node._pub.publish = lambda msg: published.append(msg)
-        ts = TwistStamped()
-        switch_node._handle(ts, switched=True, in_stamped=True)
-        assert len(published) == 0
-
-    def test_switched_input_forwarded_when_switched(self, switch_node):
-        """Messages from the switched input are forwarded when mode is switched."""
-        switch_node._switched = True
-        published = []
-        switch_node._pub.publish = lambda msg: published.append(msg)
-        ts = TwistStamped()
-        switch_node._handle(ts, switched=True, in_stamped=True)
-        assert len(published) == 1
-
-    def test_default_input_blocked_when_switched(self, switch_node):
-        """Messages from the default input are blocked when mode is switched."""
-        switch_node._switched = True
-        published = []
-        switch_node._pub.publish = lambda msg: published.append(msg)
-        ts = TwistStamped()
-        switch_node._handle(ts, switched=False, in_stamped=True)
-        assert len(published) == 0
+        switch_node._handle(TwistStamped(), switched=switched, in_stamped=True)
+        assert len(published) == 1  # the selected input passes
+        switch_node._handle(TwistStamped(), switched=not switched, in_stamped=True)
+        assert len(published) == 1  # the other one is blocked
 
 
 class TestTwistSwitchCb:
     """Tests for the /twist_switch service callback."""
 
-    def test_switch_to_switched(self, switch_node):
-        switch_node._switched = False
-        req = type('Req', (), {'data': True})()
-        resp = type('Resp', (), {'success': None, 'message': ''})()
-        result = switch_node._switch_cb(req, resp)
-        assert switch_node._switched is True
-        assert result.success is True
-
-    def test_switch_to_default(self, switch_node):
-        switch_node._switched = True
-        req = type('Req', (), {'data': False})()
-        resp = type('Resp', (), {'success': None, 'message': ''})()
-        result = switch_node._switch_cb(req, resp)
-        assert switch_node._switched is False
-        assert result.success is True
+    def test_service_switches_both_ways(self, switch_node):
+        for requested in (True, False):
+            switch_node._switched = not requested
+            req = type('Req', (), {'data': requested})()
+            resp = type('Resp', (), {'success': None, 'message': ''})()
+            result = switch_node._switch_cb(req, resp)
+            assert switch_node._switched is requested
+            assert result.success is True
 
 
 # ── BoolToggle state machine ──────────────────────────────────────────────────
@@ -159,21 +128,12 @@ class TestTwistSwitchCb:
 class TestBoolToggleState:
     """Tests for the toggle state and initial_state logic."""
 
-    def test_initial_state_false(self):
-        """A toggle with initial_state=False starts inactive."""
-        node = rclpy.create_node('test_bool_toggle_state_false')
+    @pytest.mark.parametrize('initial', [False, True])
+    def test_toggle_starts_in_its_initial_state(self, initial):
+        node = rclpy.create_node(f'test_bool_toggle_state_{initial}')
         try:
-            toggle = BoolToggle(node, 'test', '/trigger', '/target', initial_state=False)
-            assert toggle._active is False
-        finally:
-            node.destroy_node()
-
-    def test_initial_state_true(self):
-        """A toggle with initial_state=True starts active."""
-        node = rclpy.create_node('test_bool_toggle_state_true')
-        try:
-            toggle = BoolToggle(node, 'test2', '/trigger2', '/target2', initial_state=True)
-            assert toggle._active is True
+            toggle = BoolToggle(node, 'test', '/trigger', '/target', initial_state=initial)
+            assert toggle._active is initial
         finally:
             node.destroy_node()
 
@@ -290,44 +250,24 @@ def collision_node():
 class TestCollisionToggleButtonEdge:
     """Tests the _last_state gating inside _joy_callback."""
 
-    def test_initial_state_is_released(self, collision_node):
-        assert collision_node._last_state is False
-
-    def test_press_updates_last_state(self, collision_node):
+    def test_last_state_follows_the_button(self, collision_node):
+        assert collision_node._last_state is False  # initial state is released
         collision_node._joy_callback(_pressed())
         assert collision_node._last_state is True
-
-    def test_hold_does_not_change_last_state(self, collision_node):
-        collision_node._joy_callback(_pressed())
-        collision_node._joy_callback(_pressed())  # same state
-        assert collision_node._last_state is True  # still True
-
-    def test_release_updates_last_state(self, collision_node):
-        collision_node._joy_callback(_pressed())
+        collision_node._joy_callback(_pressed())  # holding does not change it
+        assert collision_node._last_state is True
         collision_node._joy_callback(_released())
         assert collision_node._last_state is False
+        collision_node._joy_callback(_joy([]))  # an out-of-range button is ignored
+        assert collision_node._last_state is False
 
-    def test_out_of_range_button_ignored(self, collision_node):
-        collision_node._joy_callback(_joy([]))  # empty buttons list
-        assert collision_node._last_state is False  # unchanged
-
-    def test_press_calls_set_enabled_false(self, collision_node):
-        """On press, _set_enabled(False) disables the collision stop."""
+    def test_press_disables_and_release_enables_the_collision_stop(self, collision_node):
         calls = []
         collision_node._set_enabled = lambda enabled: calls.append(enabled)
         collision_node._joy_callback(_pressed())
         assert calls == [False]
-
-    def test_release_calls_set_enabled_true(self, collision_node):
-        """On release, _set_enabled(True) re-enables the collision stop."""
-        # First press so _last_state=True, then patch, then release.
-        collision_node._joy_callback(
-            _pressed()
-        )  # state -> True (service_is_ready=False so no call)
-        calls = []
-        collision_node._set_enabled = lambda enabled: calls.append(enabled)
         collision_node._joy_callback(_released())
-        assert calls == [True]
+        assert calls == [False, True]
 
 
 class TestCollisionToggleUnavailableTarget:
@@ -340,24 +280,14 @@ class TestCollisionToggleUnavailableTarget:
     _set_enabled must no-op, not raise, and must not spam a warning on every /joy button edge.
     """
 
-    def test_set_enabled_is_noop_without_target(self, collision_node):
+    def test_noop_and_warns_once_per_outage(self, collision_node):
+        warnings = []
+        collision_node.get_logger().warning = lambda msg: warnings.append(msg)
         collision_node._set_enabled(True)  # must not raise
         collision_node._client.call_async.assert_not_called()
-
-    def test_warns_once_per_outage(self, collision_node):
-        """Repeated calls while unavailable log only once, not on every call."""
-        warnings = []
-        collision_node.get_logger().warning = lambda msg: warnings.append(msg)
-        collision_node._set_enabled(True)
         collision_node._set_enabled(False)
         collision_node._set_enabled(True)
-        assert len(warnings) == 1
-
-    def test_rewarns_after_recovery(self, collision_node):
-        """Once the target becomes available, a later outage warns again."""
-        warnings = []
-        collision_node.get_logger().warning = lambda msg: warnings.append(msg)
-        collision_node._set_enabled(True)  # unavailable -> warns once
+        assert len(warnings) == 1  # one warning for the whole outage
         collision_node._client.service_is_ready.return_value = True
         collision_node._set_enabled(True)  # available -> resets the flag
         collision_node._client.service_is_ready.return_value = False

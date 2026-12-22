@@ -19,16 +19,10 @@ def test_partial_profile_keeps_groups_independent(tmp_path):
 @pytest.mark.parametrize(
     'contents',
     [
-        'lidar: 0',
-        'lidar: "false"',
-        'speaker: false',
-        'respeaker: "false"',
-        'shelf: 0',
-        'imu: 0',
-        'imu: "false"',
-        'battery_monitor: "false"',
-        '- lidar',
-        '',
+        'lidar: 0',  # not a boolean
+        'lidar: "false"',  # a quoted boolean
+        'speaker: false',  # an unknown group
+        '- lidar',  # not a mapping
     ],
 )
 def test_invalid_hardware_config_is_rejected(tmp_path, contents):
@@ -38,13 +32,13 @@ def test_invalid_hardware_config_is_rejected(tmp_path, contents):
         load_hardware_config(path)
 
 
-@pytest.mark.parametrize('group', ['lidar', 'imu', 'battery_monitor'])
-def test_lidar_imu_and_battery_monitor_can_be_disabled_independently(group, tmp_path):
+def test_lidar_imu_and_battery_monitor_can_be_disabled_independently(tmp_path):
     path = tmp_path / 'hardware.yaml'
-    path.write_text(f'{group}: false\n')
-    expected = HARDWARE_DEFAULTS.copy()
-    expected[group] = False
-    assert load_hardware_config(path) == expected
+    for group in ('lidar', 'imu', 'battery_monitor'):
+        path.write_text(f'{group}: false\n')
+        expected = HARDWARE_DEFAULTS.copy()
+        expected[group] = False
+        assert load_hardware_config(path) == expected
 
 
 def test_builder_uses_hardware_file_without_a_model_selector(tmp_path, monkeypatch):

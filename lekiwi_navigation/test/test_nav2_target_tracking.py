@@ -82,17 +82,8 @@ def test_attached_marker_identity_without_map_lookup(target):
     assert n._command is None
 
 
-@pytest.mark.parametrize(
-    'goal_state',
-    [
-        'active',
-        'succeeded',
-        'failed',
-        'rejected',
-        'canceled',
-        'unknown',
-    ],
-)
+# The colour does not depend on the state; a known and an unknown one cover both branches.
+@pytest.mark.parametrize('goal_state', ['active', 'unknown'])
 def test_marker_color_stays_constant_across_goal_states(target, goal_state):
     n, _ = target
     n._mode, n._pose = True, [1.0, 2.0, 0.0]
@@ -162,7 +153,8 @@ def test_rotation_wrap_and_no_autosubmit(target):
     n._nav_client.send_goal_async.assert_not_called()
 
 
-@pytest.mark.parametrize('now', [9.0, 10.15, 10.5])
+# A backwards jump, and a gap beyond max_dt (a longer one, past the timeout, exceeds it too).
+@pytest.mark.parametrize('now', [9.0, 10.15])
 def test_clock_jump_large_step_and_timeout_clear_input(target, now):
     n, clock = target
     n._mode, n._pose = True, [0.0, 0.0, 0.0]
@@ -186,9 +178,11 @@ def test_nonfinite_input_clears_previous_command(target):
     assert n._command is None
 
 
-@pytest.mark.parametrize('input_hz', [10, 30, 50, 100])
-@pytest.mark.parametrize('command_first', [True, False])
-@pytest.mark.parametrize('axis', ['x', 'y', 'yaw'])
+# The slowest and the fastest input, both orders of tick and command, and every axis.
+@pytest.mark.parametrize(
+    'input_hz, command_first, axis',
+    [(10, True, 'x'), (10, False, 'y'), (100, True, 'yaw'), (100, False, 'x')],
+)
 def test_continuous_input_integrates_full_duration(target, input_hz, command_first, axis):
     n, clock = target
     n._mode, n._pose = True, [0.0, 0.0, 0.0]
@@ -231,7 +225,8 @@ def test_command_changes_between_ticks_preserve_each_interval(target):
     assert n._pose == pytest.approx([0.04 - 0.12 + 0.02, 0.0, 0.0])
 
 
-@pytest.mark.parametrize('now', [9.0, 10.15, 10.5])
+# A backwards jump, and a gap beyond max_dt (a longer one, past the timeout, exceeds it too).
+@pytest.mark.parametrize('now', [9.0, 10.15])
 def test_new_command_after_clock_gap_does_not_integrate_stale_input(target, now):
     n, clock = target
     n._mode, n._pose = True, [0.0, 0.0, 0.0]

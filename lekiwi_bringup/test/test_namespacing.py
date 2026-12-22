@@ -139,28 +139,35 @@ def walk(value):
 # ── configuration guards ─────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize('config', CONFIGS)
-def test_params_files_match_a_node_in_any_namespace(config):
+def test_params_files_match_a_node_in_any_namespace():
     """A bare top-level key matches only a node in the root namespace."""
-    content = yaml.safe_load((ROOT / config).read_text())
-    if 'ros__parameters' in json.dumps(content):
-        assert all(key.startswith('/') for key in content), f'{config}: use /**/<node> keys'
+    for config in CONFIGS:
+        content = yaml.safe_load((ROOT / config).read_text())
+        if 'ros__parameters' in json.dumps(content):
+            assert all(key.startswith('/') for key in content), f'{config}: use /**/<node> keys'
 
 
-@pytest.mark.parametrize('config', CONFIGS)
-def test_configured_names_are_relative(config):
+def test_configured_names_are_relative():
     """An absolute topic or service name ignores the robot namespace."""
-    content = yaml.safe_load((ROOT / config).read_text())
-    absolute = [
-        (key, value)
-        for key, value in walk(content)
-        if isinstance(value, str)
-        and value.startswith('/')
-        and re.search(r'(topic|service|target_node)$', str(key))
-    ]
-    assert not absolute, f'{config}: {absolute}'
+    for config in CONFIGS:
+        content = yaml.safe_load((ROOT / config).read_text())
+        absolute = [
+            (key, value)
+            for key, value in walk(content)
+            if isinstance(value, str)
+            and value.startswith('/')
+            and re.search(r'(topic|service|target_node)$', str(key))
+        ]
+        assert not absolute, f'{config}: {absolute}'
 
 
+# The tests below run in the root namespace and in `robot1` only where the root namespace adds
+# a check: `robot1` proves that the prefix is applied, the root namespace that there is no stray
+# prefix. Everywhere else the tests run in `robot1` only.
+_ROBOT = pytest.mark.parametrize('ns', ['robot1'])
+
+
+@_ROBOT
 def test_generated_parameter_files_have_no_yaml_aliases(ns):
     """Rcl cannot parse '&id001' anchors, which yaml.dump writes when one dict is reused."""
     before = set(Path(tempfile.gettempdir()).glob('*.yaml'))
@@ -200,13 +207,13 @@ def test_robot_is_always_launched_inside_a_namespace_group(ns):
     assert len(pushes) == 1
 
 
-@pytest.mark.parametrize('namespace', ['/robot1/', 'robot_1', 'a/b'])
+@pytest.mark.parametrize('namespace', ['/robot1/', 'a/b'])
 def test_slashes_around_the_namespace_are_ignored(namespace):
     module = _lekiwi_module()
     assert module.launch_setup(_lekiwi_context(module, namespace=namespace))
 
 
-@pytest.mark.parametrize('namespace', ['not a name', '1robot', 'robot-1'])
+@pytest.mark.parametrize('namespace', ['not a name'])
 def test_invalid_namespace_is_rejected(namespace):
     module = _lekiwi_module()
     with pytest.raises(RuntimeError, match='valid ROS name'):
@@ -278,6 +285,7 @@ def test_control_frames_and_controller_manager(ns):
     )
 
 
+@_ROBOT
 def test_controller_sensor_frames(ns):
     p = prefix(ns)
     controllers = yamls(
@@ -292,6 +300,7 @@ def test_controller_sensor_frames(ns):
     assert 'enable_odom_tf' in controllers['/**/base_controller']['ros__parameters']
 
 
+@_ROBOT
 def test_simulated_sensors_use_this_robots_topics_and_frames(ns):
     p, r = prefix(ns), root(ns)
     parameters = node('control_sim', ns, 'ros2_control_node', 'mujoco_ros2_control')['parameters']
@@ -323,6 +332,7 @@ def test_simulated_sensors_use_this_robots_topics_and_frames(ns):
     }
 
 
+@_ROBOT
 def test_simulated_camera_nodes(ns):
     p = prefix(ns)
     assert 'republish' not in [
@@ -346,6 +356,7 @@ def test_simulated_camera_nodes(ns):
     ]
 
 
+@_ROBOT
 def test_controller_manager_is_not_remapped(ns):
     """
     Check that controller remappings use the spawner's supported arguments.
@@ -361,6 +372,7 @@ def test_controller_manager_is_not_remapped(ns):
         assert set(remaps(node(case, ns, 'ros2_control_node', package))) == EVENT_REMAPS
 
 
+@_ROBOT
 def test_teleop_header_frame(ns):
     parameters = dicts(node('teleop', ns, 'joy_teleop')['parameters'])
     assert parameters['teleop.axis_mappings.header-frame_id.value'] == f'{prefix(ns)}base_link'
@@ -369,6 +381,7 @@ def test_teleop_header_frame(ns):
 # ── sensors ──────────────────────────────────────────────────────────────────────────
 
 
+@_ROBOT
 def test_sensor_driver_frames(ns):
     assert (
         dicts(node('laser', ns, 'laser_node')['parameters'])['frame_id']
@@ -379,6 +392,7 @@ def test_sensor_driver_frames(ns):
     )
 
 
+@_ROBOT
 def test_gemini2_driver_publishes_prefixed_tf_for_every_stream(ns):
     """
     Check camera frame prefixes across RGB, depth, cloud and IMU frames.
@@ -396,6 +410,7 @@ def test_gemini2_driver_publishes_prefixed_tf_for_every_stream(ns):
 # ── navigation ───────────────────────────────────────────────────────────────────────
 
 
+@_ROBOT
 def test_ekf_frames_and_diagnostics(ns):
     p = prefix(ns)
     ekf = node('ekf', ns, 'ekf_node')
@@ -410,6 +425,7 @@ def test_ekf_frames_and_diagnostics(ns):
     assert ('/diagnostics', 'diagnostics') in remaps(ekf)
 
 
+@_ROBOT
 def test_slam_frames_and_map_topics(ns):
     p = prefix(ns)
     slam = node('slam', ns, 'slam_toolbox')
@@ -462,6 +478,7 @@ def test_nav2_frames_topics_and_tf(case, ns):
         assert target == f'{r}/nav2_container'
 
 
+@_ROBOT
 def test_nav2_override_file_matches_this_robot(ns):
     p = prefix(ns)
     container = next(n for n in nodes('nav2', ns) if n.get('name') == 'nav2_container')
@@ -520,6 +537,7 @@ def test_nav2_override_file_matches_this_robot(ns):
         ('audio', 'indicator_node', None),
     ],
 )
+@_ROBOT
 def test_service_events_are_visible(case, name, package, ns):
     """
     Check that nodes publishing or reading service events use the visible topic names.

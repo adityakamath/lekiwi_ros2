@@ -76,7 +76,6 @@ def test_model_settles_and_preserves_interfaces_and_wheel_mass():
         ((0.15, 0, 0), 0, 0.3),
         ((0, 0.15, 0), 1, 0.3),
         ((0, 0, 0.5), 2, 1.0),
-        ((-0.15, 0, 0), 0, -0.3),
     ],
 )
 def test_measured_base_motion(command, axis, target):

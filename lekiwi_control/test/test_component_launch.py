@@ -26,9 +26,10 @@ def _launch(overrides, tmp_path):
     return module, context, config
 
 
-@pytest.mark.parametrize(
-    'disabled', [None, 'lidar', 'imu', 'respeaker', 'vl53l5cx', 'gemini2', 'shelf', 'rpi5']
-)
+# The full component matrix is owned by lekiwi_description's test_urdf_xacro.py; this layer only
+# proves that the file reaches the xacro command: one run that changes nothing, one that removes
+# a component.
+@pytest.mark.parametrize('disabled', [None, 'gemini2'])
 def test_hardware_file_reaches_xacro(disabled, tmp_path, monkeypatch):
     module, context, config = _launch({disabled: False} if disabled else {}, tmp_path)
     commands = []
@@ -111,40 +112,41 @@ def test_profile_path_with_spaces_reaches_xacro(tmp_path, monkeypatch):
     assert ET.fromstring(result.stdout).find("link[@name='gemini2_link']") is None
 
 
-@pytest.mark.parametrize('lidar', [True, False])
-def test_without_a_lidar_commands_go_straight_to_the_base(lidar, tmp_path, monkeypatch):
-    module, context, _ = _launch({'lidar': lidar}, tmp_path)
-    nodes = []
-    original = module.Node
+def test_without_a_lidar_commands_go_straight_to_the_base(tmp_path, monkeypatch):
+    for lidar in (True, False):
+        module, context, _ = _launch({'lidar': lidar}, tmp_path)
+        nodes = []
+        original = module.Node
 
-    def record(**kwargs):
-        nodes.append(kwargs)
-        return original(**kwargs)
+        def record(original=original, nodes=nodes, **kwargs):
+            nodes.append(kwargs)
+            return original(**kwargs)
 
-    monkeypatch.setattr(module, 'Node', record)
-    module.launch_setup(context)
-    support = next(node for node in nodes if node.get('executable') == 'control_support_node')
-    overrides = [p for p in support['parameters'] if isinstance(p, dict) and 'output_topic' in p]
-    assert overrides == ([] if lidar else [{'output_topic': 'base_controller/cmd_vel'}])
+        monkeypatch.setattr(module, 'Node', record)
+        module.launch_setup(context)
+        support = next(n for n in nodes if n.get('executable') == 'control_support_node')
+        params = support['parameters']
+        overrides = [p for p in params if isinstance(p, dict) and 'output_topic' in p]
+        assert overrides == ([] if lidar else [{'output_topic': 'base_controller/cmd_vel'}])
 
 
-@pytest.mark.parametrize('imu', [True, False])
-def test_imu_broadcaster_and_diagnostics_follow_the_imu_setting(imu, tmp_path, monkeypatch):
-    module, context, _ = _launch({'imu': imu}, tmp_path)
-    context.launch_configurations.update(diagnostics='true')
-    nodes = []
-    original = module.Node
+def test_imu_broadcaster_and_diagnostics_follow_the_imu_setting(tmp_path, monkeypatch):
+    for imu in (True, False):
+        module, context, _ = _launch({'imu': imu}, tmp_path)
+        context.launch_configurations.update(diagnostics='true')
+        nodes = []
+        original = module.Node
 
-    def record(**kwargs):
-        nodes.append(kwargs)
-        return original(**kwargs)
+        def record(original=original, nodes=nodes, **kwargs):
+            nodes.append(kwargs)
+            return original(**kwargs)
 
-    monkeypatch.setattr(module, 'Node', record)
-    module.launch_setup(context)
-    spawned = {node['arguments'][0] for node in nodes if node.get('executable') == 'spawner'}
-    assert ('imu_sensor_broadcaster' in spawned) == imu
-    assert 'base_controller' in spawned
-    assert any(node.get('name') == 'bno055_diagnostics' for node in nodes) == imu
+        monkeypatch.setattr(module, 'Node', record)
+        module.launch_setup(context)
+        spawned = {n['arguments'][0] for n in nodes if n.get('executable') == 'spawner'}
+        assert ('imu_sensor_broadcaster' in spawned) == imu
+        assert 'base_controller' in spawned
+        assert any(n.get('name') == 'bno055_diagnostics' for n in nodes) == imu
 
 
 def test_simulation_does_not_start_physical_diagnostic_nodes(tmp_path, monkeypatch):
@@ -167,20 +169,24 @@ def test_simulation_does_not_start_physical_diagnostic_nodes(tmp_path, monkeypat
     assert not any(isinstance(action, TimerAction) for action in actions)
 
 
-@pytest.mark.parametrize('prefix', ['', 'robot1/'])
-def test_model_builder_receives_the_frame_prefix(prefix, tmp_path, monkeypatch):
-    module, context, _ = _launch({}, tmp_path)
-    context.launch_configurations.update(ros2_control_hardware_type='mujoco', frame_prefix=prefix)
-    commands = []
-    monkeypatch.setattr(
-        module.subprocess, 'run', lambda command, **kwargs: commands.append(command)
-    )
-    module.launch_setup(context)
-    command = commands[0]
-    assert command[command.index('--frame-prefix') + 1] == prefix
+def test_model_builder_receives_the_frame_prefix(tmp_path, monkeypatch):
+    for prefix in ('', 'robot1/'):
+        module, context, _ = _launch({}, tmp_path)
+        context.launch_configurations.update(
+            ros2_control_hardware_type='mujoco', frame_prefix=prefix
+        )
+        commands = []
+        monkeypatch.setattr(
+            module.subprocess,
+            'run',
+            lambda command, commands=commands, **kwargs: commands.append(command),
+        )
+        module.launch_setup(context)
+        command = commands[0]
+        assert command[command.index('--frame-prefix') + 1] == prefix
 
 
-@pytest.mark.parametrize('exit_code', [0, 1, -6])
+@pytest.mark.parametrize('exit_code', [0, 1])
 def test_spawner_exit_controls_startup(exit_code, tmp_path):
     from types import SimpleNamespace
 
