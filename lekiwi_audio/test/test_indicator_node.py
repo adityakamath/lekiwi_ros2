@@ -36,7 +36,7 @@ class TestPhraseFilenameConsistency:
     def test_filenames_agree_and_differ_per_phrase(self):
         for phrase in ('Emergency stop enabled', 'Waypoint recorded', 'Error'):
             assert _phrase_filename(phrase) == render_phrase_filename(phrase)
-        assert _phrase_filename('Teleop mode') != _phrase_filename('Autonomous mode')
+        assert _phrase_filename('Teleop mode') != _phrase_filename('Navigation mode')
 
 
 class TestPhraseFor:
@@ -99,6 +99,13 @@ class TestGoalStatusWatcher:
         assert watcher.resolve(msg) == ['Goal reached']
         assert watcher.resolve(msg) == []  # same goal republished - must not double-announce
         assert watcher.resolve(_status_array(GoalStatus.STATUS_ABORTED, 2)) == ['Goal failed']
+
+    def test_many_listed_goals_are_each_spoken_once(self):
+        watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)
+        msg = GoalStatusArray()
+        msg.status_list = [_make_status(GoalStatus.STATUS_SUCCEEDED, i) for i in range(40)]
+        assert len(watcher.resolve(msg)) == 40
+        assert watcher.resolve(msg) == []
 
     def test_canceled_goals(self):
         watcher = GoalStatusWatcher('nav_goal', _NAV_GOAL_PHRASES)

@@ -35,6 +35,7 @@
   <exec_depend>octomap_server</exec_depend>
   <exec_depend>lekiwi_control</exec_depend>
   <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>lifecycle_msgs</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav2_msgs</exec_depend>

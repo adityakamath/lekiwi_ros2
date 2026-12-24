@@ -239,3 +239,16 @@ def test_new_command_after_clock_gap_does_not_integrate_stale_input(target, now)
     clock.now.return_value = Time(nanoseconds=clock.now.return_value.nanoseconds + 50_000_000)
     n._tick()
     assert n._pose == pytest.approx([0.1, 0.0, 0.0])
+
+
+def test_an_idle_target_repeats_slowly_and_a_driven_robot_gets_the_full_rate(target):
+    node, _ = target
+    node._tick()
+    node._tick()
+    assert node._broadcaster.sendTransform.call_count == 1
+    command = TwistStamped()
+    command.twist.linear.x = 0.1
+    node._on_twist(command)
+    node._tick()
+    node._tick()
+    assert node._broadcaster.sendTransform.call_count == 3

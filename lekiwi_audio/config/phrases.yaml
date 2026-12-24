@@ -7,7 +7,7 @@ services:
 
   twist_switch:
     "true":
-      success: "Autonomous mode"
+      success: "Navigation mode"
     "false":
       success: "Tele-op mode"
 
@@ -36,6 +36,14 @@ services:
     "true":
       success: "Saving map"
       failure: "Error"
+
+  localization:
+    "true":
+      success: "Localization mode"
+      failure: "Localization failed"
+    "false":
+      success: "Mapping mode"
+      failure: "Mapping failed"
 
   # No "false" phrase - once-per-edge announcements only.
   battery_low:

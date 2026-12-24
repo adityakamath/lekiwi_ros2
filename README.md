@@ -88,7 +88,7 @@ flowchart LR
 | Twist switch | `twist_switch_node` picks the velocity source: joystick (teleop, the start-up state) or Nav2; the **X** button toggles it |
 | Collision monitor | Nav2's `collision_monitor`, placed after the switch: it limits both teleop and Nav2 commands; hold **R1** to disable its predictive stop |
 | Deadman | Hold **L1** for joystick drive commands to be sent |
-| `mission` | Navigation mode: `map` (build a map), `slam` or `amcl` (localize on a saved map, `map_name`) |
+| `mission` | Navigation mode: `map` (build a map), `slam` or `amcl` (localize on a saved map, `map_name`). With `map` or `slam`, R5 switches between mapping and localization at run time |
 | `fusion_mode` | Which sensors the EKF fuses: `base` (wheel odometry and IMU), `imu` or `odom` |
 | Tray | Removable shelf and spacers |
 
