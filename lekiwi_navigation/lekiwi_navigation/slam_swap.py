@@ -14,8 +14,8 @@ saves first, and the switch back to mapping does not.
 scans by loading the saved map again at the robot's pose. Saved map files are not touched.
 """
 
-import glob
 from datetime import datetime
+import glob
 import os
 import shutil
 import signal
