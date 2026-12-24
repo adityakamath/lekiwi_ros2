@@ -21,6 +21,8 @@ from std_srvs.srv import SetBool, SetBool_Event
 import tf2_ros
 from visualization_msgs.msg import Marker
 
+IDLE_NS = 200_000_000  # repeat period while nothing moves
+
 
 class Nav2TargetNode(Node):
     """Attach to the base in teleop; edit a map-fixed target in navigation mode."""
@@ -63,6 +65,9 @@ class Nav2TargetNode(Node):
         self._command = None
         self._last_update = None
         self._status = None
+        self._sent = None  # (frame, x, y, yaw) last published
+        self._sent_at = 0
+        self._driven_at = -IDLE_NS  # last moving teleop command
         self._buffer = tf2_ros.Buffer()
         self._listener = None  # created only while the map pose is being seeded
         self._broadcaster = tf2_ros.TransformBroadcaster(self)
@@ -286,6 +291,8 @@ class Nav2TargetNode(Node):
                 self._set_mode(mode)
 
     def _on_twist(self, msg):
+        if msg.twist.linear.x or msg.twist.linear.y or msg.twist.angular.z:
+            self._driven_at = self.get_clock().now().nanoseconds
         if self._mode is not True or self._pose is None:
             return
         values = (msg.twist.linear.x, msg.twist.linear.y, msg.twist.angular.z)
@@ -353,6 +360,18 @@ class Nav2TargetNode(Node):
         pose.header.stamp = now.to_msg()
         pose.header.frame_id = self._params['base_frame' if attached else 'map_frame']
         x, y, yaw = (0.0, 0.0, 0.0) if attached else self._pose
+        status = (
+            'waiting_for_mode'
+            if self._mode is None
+            else ('teleop_attached' if attached else 'editing')
+        )
+        # Full rate while the target or the robot moves; otherwise a slow repeat saves CPU.
+        sent = (pose.header.frame_id, x, y, yaw)
+        idle = now.nanoseconds - self._driven_at >= IDLE_NS
+        if idle and sent == self._sent and 0 <= now.nanoseconds - self._sent_at < IDLE_NS:
+            self._publish_status(status)
+            return
+        self._sent, self._sent_at = sent, now.nanoseconds
         pose.pose.position.x, pose.pose.position.y = x, y
         pose.pose.orientation.z = math.sin(yaw / 2)
         pose.pose.orientation.w = math.cos(yaw / 2)
@@ -373,13 +392,11 @@ class Nav2TargetNode(Node):
         marker.scale.x = marker.scale.y = marker.scale.z = self._params['marker_scale']
         color = self._params['marker_color']
         marker.color.r, marker.color.g, marker.color.b, marker.color.a = color
-        marker.lifetime = Duration(seconds=3.0 / self._params['publish_rate']).to_msg()
+        marker.lifetime = Duration(
+            seconds=max(3.0 / self._params['publish_rate'], 3e-9 * IDLE_NS)
+        ).to_msg()
         self._marker_pub.publish(marker)
-        self._publish_status(
-            'waiting_for_mode'
-            if self._mode is None
-            else ('teleop_attached' if attached else 'editing')
-        )
+        self._publish_status(status)
 
 
 def main(args=None):

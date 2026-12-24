@@ -140,6 +140,9 @@ def launch_setup(context, *args, **kwargs):
                         'use_sim_time': use_sim_time,
                         'autostart': True,
                         'node_names': ['slam_toolbox'],
+                        # map_saver_node replaces slam_toolbox at run time: no bond, so the
+                        # manager does not act on the new process.
+                        'bond_timeout': 0.0,
                     }
                 ],
                 remappings=[('/diagnostics', 'diagnostics')],

@@ -16,6 +16,7 @@ EVENT_SERVICES = (
     'record_waypoint',
     'reset_waypoints',
     'save_map',
+    'localization',
     'nav2_send_goal',
     'battery_low',  # ina260_battery_monitor
     'battery_critical',

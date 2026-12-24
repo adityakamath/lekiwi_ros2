@@ -97,10 +97,10 @@ Velocity commands take one path: `joy_teleop` publishes on `/cmd_vel_teleop`, Na
 | Node | What it does |
 |------|--------------|
 | `twist_switch_node` | Selects teleop or Nav2 through `/twist_switch`; rejects commands containing NaN or infinity in any linear or angular component before forwarding |
-| `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch` and `/waypoint_follow` flip on each press, and stay in sync when the services are called from elsewhere. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/service_event` replays it) |
+| `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch`, `/waypoint_follow` and `/localization` flip on each press, and stay in sync when the services are called from elsewhere. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/service_event` replays it); `send_initial_state: false` skips this where a call has an effect, as for `/localization`. A slow target does not hold up the other toggles |
 | `collision_toggle_node` | While the R1 button is held, disables the collision monitor's predictive stop; releasing it re-enables it |
 
-What the joystick buttons call. Three of them go through `bool_toggle_node`; the others call the target service directly; R1 only acts while held:
+What the joystick buttons call. Four of them go through `bool_toggle_node`; the others call the target service directly; R1 only acts while held:
 
 ```mermaid
 flowchart LR
@@ -109,13 +109,14 @@ flowchart LR
         B["B"] --> TB["emergency_stop_toggle"] --> ES["/emergency_stop<br/>hardware interface"]
         X["X"] --> TX["twist_switch_toggle"] --> TW["/twist_switch<br/>twist_switch_node"]
         A["A"] --> TA["waypoint_follow_toggle"] --> WF["/waypoint_follow<br/>waypoint_recorder_node"]
+        R5["R5"] --> TL["localization_toggle"] --> LO["/localization<br/>map_saver_node"]
     end
     subgraph direct["called directly by joy_teleop"]
         direction LR
         Y["Y"] --> RW["/record_waypoint"]
         SE["Settings"] --> RS["/reset_waypoints"]
         RJ["Right joystick press (8)"] --> SG["/nav2_send_goal"]
-        SS["Screenshot"] --> SM["/save_map"]
+        L5["L5"] --> SM["/save_map"]
     end
     R1["R1 (held)"] --> CT["collision_toggle_node"]
     CT -->|"FootprintApproach.enabled = false<br/>back to true on release"| CMON["collision_monitor"]

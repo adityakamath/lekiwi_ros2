@@ -45,12 +45,13 @@ ros2 run lekiwi_audio indicator_node --ros-args -p speaker_device:=plughw:CARD=<
 | Event | Says |
 |-------|------|
 | `/emergency_stop` on / off | "Emergency stop enabled" / "disabled" |
-| `/twist_switch` on / off | "Autonomous mode" / "Tele-op mode" |
+| `/twist_switch` on / off | "Navigation mode" / "Tele-op mode" |
 | `/record_waypoint` | "Waypoint recorded" (or "Error") |
 | `/nav2_send_goal` | "Sending navigation goal" (or "Navigation goal rejected"); false is silent |
 | `/reset_waypoints` | "Waypoints reset" |
 | `/waypoint_follow` on / off | "Waypoint following enabled" (or "No waypoints found") / "disabled" |
 | `/save_map` | "Saving map" (or "Error") |
+| `/localization` on / off | "Localization mode" / "Mapping mode" (or "Localization failed" / "Mapping failed") |
 | `/battery_low`, `/battery_critical`, `/battery_full` | "Battery low", "Battery critical", "Battery full" |
 | Nav2 goal | "Goal reached", "Goal failed" or "Goal canceled" |
 

@@ -1,106 +1,96 @@
 #!/usr/bin/env python3
-"""
-Check that stale callbacks cannot change a newer save operation.
+"""Run /save_map and the node's waits against a fake slam_toolbox, on one thread."""
 
-Node-level unit tests for MapSaverNode's save-generation guard: a save/serialize callback
-whose gen no longer matches _save_generation must no-op instead of racing a newer save.
-"""
+import os
+import threading
 
-from unittest.mock import MagicMock
-
+from geometry_msgs.msg import TransformStamped
 from lekiwi_navigation.map_saver_node import MapSaverNode
+from PIL import Image
 import pytest
+import rclpy
+from rclpy.executors import SingleThreadedExecutor
+from rclpy.parameter import Parameter
+from rclpy.task import Future
+from slam_toolbox.srv import SaveMap, SerializePoseGraph
+from std_srvs.srv import SetBool
+from tf2_ros import StaticTransformBroadcaster
 import yaml
 
 # rclpy is initialized by conftest.py (session-scoped, idempotent).
 
 
-@pytest.fixture
-def node():
-    n = MapSaverNode()
-    n._save_client = MagicMock()
-    n._serialize_client = MagicMock()
-    yield n
-    n.destroy_node()
+def _fake_slam(prefix):
+    """Return a node that writes the files slam_toolbox writes, and publishes the pose."""
+    node = rclpy.create_node('fake_slam_toolbox')
+
+    def save_map(request, response):
+        name = request.name.data
+        Image.new('L', (4, 4), 255).save(f'{name}.pgm')
+        with open(f'{name}.yaml', 'w') as f:
+            yaml.dump({'image': 'map.pgm', 'resolution': 0.05, 'origin': [0, 0, 0]}, f)
+        response.result = 0
+        return response
+
+    def serialize(request, response):
+        for ext in ('.posegraph', '.data'):
+            with open(f'{request.filename}{ext}', 'w') as f:
+                f.write('graph')
+        response.result = 0
+        return response
+
+    node.create_service(SaveMap, 'slam_toolbox/save_map', save_map)
+    node.create_service(SerializePoseGraph, 'slam_toolbox/serialize_map', serialize)
+    pose = TransformStamped()
+    pose.header.frame_id, pose.child_frame_id = f'{prefix}map', f'{prefix}base_footprint'
+    pose.transform.translation.x, pose.transform.translation.y = 1.0, 2.0
+    node.broadcaster = StaticTransformBroadcaster(node)
+    node.broadcaster.sendTransform(pose)
+    return node
 
 
-def test_save_watchdog_ignores_a_stale_generation_and_clears_the_current_one(node):
-    node._save_generation = 2
-    node._saving = True
-    node._save_watchdog = MagicMock()
-    node._on_save_watchdog(gen=1)  # stale: nothing changes
-    assert node._saving is True
-    node._save_watchdog.cancel.assert_not_called()
-    node._save_generation = 1
-    node._on_save_watchdog(gen=1)  # current: the saving state is cleared
-    assert node._saving is False
-    assert node._save_watchdog is None
+@pytest.mark.parametrize('prefix', ['', 'robot1/'])
+def test_save_map_finishes_on_one_thread(tmp_path, prefix):
+    node = MapSaverNode()
+    node._maps_dir = str(tmp_path)
+    node.set_parameters([
+        Parameter('map_frame', value=f'{prefix}map'),
+        Parameter('base_frame', value=f'{prefix}base_footprint'),
+    ])
+    node.swap._folder = ''  # nothing loaded at launch
+    slam = _fake_slam(prefix)
+    client = slam.create_client(SetBool, 'save_map')
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
+    executor.add_node(slam)
+    threads = threading.active_count()
+    try:
+        assert client.wait_for_service(timeout_sec=10.0)
+        for expected in ('New map saved', 'Current map overwritten'):
+            future = client.call_async(SetBool.Request(data=True))
+            executor.spin_until_future_complete(future, timeout_sec=20.0)
+            assert future.done() and future.result().message == expected
+        folder = node.swap._folder
+        # Both saves fall within one second: the second must not have used the first's folder.
+        assert os.path.isfile(os.path.join(folder, 'map.pgm'))
+        assert os.path.isdir(os.path.join(folder, 'previous'))
+        with open(os.path.join(folder, 'starting_pose.yaml')) as f:
+            assert yaml.safe_load(f) == {'x': 1.0, 'y': 2.0, 'theta': 0.0}
+        assert threading.active_count() == threads
+    finally:
+        executor.shutdown()
+        node.destroy_node()
+        slam.destroy_node()
 
 
-def test_save_done_ignores_a_stale_generation_and_serializes_the_current_one(node, tmp_path):
-    node._save_generation = 2
-    future = MagicMock()
-    node._on_save_done(future, gen=1)  # stale: the result is not read and nothing is serialized
-    future.result.assert_not_called()
-    node._serialize_client.call_async.assert_not_called()
-
-    node._save_generation = 1
-    node._map_name = str(tmp_path / 'map')
-    node._create_placeholder_filters = MagicMock()
-    future.result.return_value = MagicMock(result=0)
-    node._on_save_done(future, gen=1)  # current
-    future.result.assert_called_once()
-    node._create_placeholder_filters.assert_called_once()
-    node._serialize_client.call_async.assert_called_once()
-
-
-def test_serialize_done_ignores_a_stale_generation_and_finishes_the_current_one(node):
-    node._save_generation = 2
-    node._save_starting_pose = MagicMock()
-    node._saving = True
-    future = MagicMock()
-    node._on_serialize_done(future, gen=1)  # stale: skips the starting pose and the clear
-    future.result.assert_not_called()
-    node._save_starting_pose.assert_not_called()
-    assert node._saving is True  # _clear_saving() must not have run either
-
-    node._save_generation = 1
-    node._save_watchdog = None
-    future.result.return_value = MagicMock(result=0)
-    node._on_serialize_done(future, gen=1)  # current
-    node._save_starting_pose.assert_called_once()
-    assert node._saving is False
-
-
-def test_frames_default_to_the_unprefixed_names(node):
-    assert node.get_parameter('map_frame').value == 'map'
-    assert node.get_parameter('base_frame').value == 'base_footprint'
-
-
-def test_starting_pose_is_looked_up_between_the_configured_frames(node, tmp_path):
-    from unittest.mock import patch
-
-    from geometry_msgs.msg import TransformStamped
-    from rclpy.parameter import Parameter
-
-    for prefix in ('', 'robot1/'):
-        node.set_parameters(
-            [
-                Parameter('map_frame', value=f'{prefix}map'),
-                Parameter('base_frame', value=f'{prefix}base_footprint'),
-            ]
-        )
-        node._map_name = str(tmp_path / 'map')
-        pose = TransformStamped()
-        pose.transform.translation.x, pose.transform.translation.y = 1.0, 2.0
-        pose.transform.rotation.w = 1.0
-        with patch(
-            'lekiwi_navigation.map_saver_node.lookup_transform', return_value=pose
-        ) as lookup:
-            node._save_starting_pose()
-        lookup.assert_called_once_with(f'{prefix}map', f'{prefix}base_footprint')
-        assert yaml.safe_load((tmp_path / 'starting_pose.yaml').read_text()) == {
-            'theta': 0.0,
-            'x': 1.0,
-            'y': 2.0,
-        }
+def test_wait_gives_up_after_its_timeout():
+    node = MapSaverNode()
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
+    try:
+        task = executor.create_task(node.wait(Future(executor=executor), 0.2))
+        executor.spin_until_future_complete(task, timeout_sec=10.0)
+        assert task.done() and task.result() is False
+    finally:
+        executor.shutdown()
+        node.destroy_node()

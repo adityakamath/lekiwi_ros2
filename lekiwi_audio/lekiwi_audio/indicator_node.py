@@ -51,6 +51,7 @@ DEFAULT_SERVICES = [
     'nav2_send_goal',
     'waypoint_follow',
     'save_map',
+    'localization',
     'battery_low',
     'battery_critical',
     'battery_full',
@@ -61,6 +62,7 @@ DEFAULT_STATE_SERVICES = [
     'emergency_stop',
     'twist_switch',
     'waypoint_follow',
+    'localization',
     'battery_low',
     'battery_critical',
     'battery_full',
@@ -116,10 +118,12 @@ class GoalStatusWatcher:
         """Store the watcher's name (for logging) and its outcome -> phrase map."""
         self.name = name
         self._phrases = phrases
-        self._announced: dict[bytes, None] = {}  # goal_id -> None, oldest-first, capped at 16
+        self._announced: set[bytes] = set()  # goals handled and still in the status list
 
     def resolve(self, msg: GoalStatusArray) -> list[str]:
         """Return phrases for goals in msg that just reached an announceable outcome."""
+        # Forget a goal only when the action server drops it: it lists finished goals for minutes.
+        self._announced &= {bytes(status.goal_info.goal_id.uuid) for status in msg.status_list}
         phrases = []
         for status in msg.status_list:
             goal_id = bytes(status.goal_info.goal_id.uuid)
@@ -140,9 +144,7 @@ class GoalStatusWatcher:
 
     def _mark(self, goal_id: bytes) -> None:
         """Record goal_id as handled so a later republish of the same status is a no-op."""
-        self._announced[goal_id] = None
-        if len(self._announced) > 16:  # defensive cap, shouldn't normally fill
-            self._announced.pop(next(iter(self._announced)), None)
+        self._announced.add(goal_id)
 
 
 class SpeechQueue:
