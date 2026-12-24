@@ -24,13 +24,15 @@ Parameters
     <name>.target_service     string    Service this node calls (std_srvs/srv/SetBool)
     <name>.initial_state      bool      Assumed starting state, used until a real state event
                                          arrives (default: false)
+    <name>.send_initial_state bool      Call the target once with initial_state at startup
+                                         (default: true). False where a call has an effect.
 
 """
 
 import signal
 
 import rclpy
-from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.duration import Duration
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
@@ -66,6 +68,7 @@ class BoolToggle:
         trigger_service: str,
         target_service: str,
         initial_state: bool,
+        send_initial_state: bool = True,
     ):
         """Create the Trigger server and SetBool client for this toggle."""
         self._node = node
@@ -84,6 +87,8 @@ class BoolToggle:
             Trigger,
             trigger_service,
             self._handle_trigger,  # pyright: ignore[reportArgumentType]
+            # One group per toggle: a slow target must not hold up the other toggles (e-stop).
+            callback_group=MutuallyExclusiveCallbackGroup(),
         )
 
         # (client_gid, sequence_number) -> request value, populated on REQUEST_RECEIVED and
@@ -101,7 +106,10 @@ class BoolToggle:
         self._synced = False
         self._initial_sent = False
         self._initial_tries = 0
-        self._initial_timer = node.create_timer(INITIAL_STATE_POLL_S, self._publish_initial_state)
+        if send_initial_state:
+            self._initial_timer = node.create_timer(
+                INITIAL_STATE_POLL_S, self._publish_initial_state
+            )
 
         node.get_logger().info(
             f"toggle '{name}' ready: {trigger_service} -> {target_service} "
@@ -236,16 +244,20 @@ class BoolToggleNode(Node):
             self.declare_parameter(f'{name}.trigger_service', '')
             self.declare_parameter(f'{name}.target_service', '')
             self.declare_parameter(f'{name}.initial_state', False)
+            self.declare_parameter(f'{name}.send_initial_state', True)
 
             trigger_service = self.get_parameter(f'{name}.trigger_service').value
             target_service = self.get_parameter(f'{name}.target_service').value
             initial_state = self.get_parameter(f'{name}.initial_state').value
+            send_initial_state = self.get_parameter(f'{name}.send_initial_state').value
 
             if not trigger_service or not target_service:
                 raise ValueError(f"toggle '{name}' is missing trigger_service or target_service")
 
             self._toggles.append(
-                BoolToggle(self, name, trigger_service, target_service, initial_state)
+                BoolToggle(
+                    self, name, trigger_service, target_service, initial_state, send_initial_state
+                )
             )
 
         if not self._toggles:

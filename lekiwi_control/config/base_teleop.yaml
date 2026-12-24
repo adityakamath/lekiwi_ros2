@@ -69,6 +69,13 @@
         data: true
       buttons: [8]  # Right joystick button
 
+    # Swap slam_toolbox between mapping and localization (map_saver_node).
+    localization_toggle:
+      type: service
+      interface_type: std_srvs/srv/Trigger
+      service_name: localization_toggle
+      buttons: [14]  # R5
+
     # map_saver_node's service.
     save_map:
       type: service
@@ -76,4 +83,4 @@
       service_name: save_map
       service_request:
         data: true
-      buttons: [4]  # screenshot
+      buttons: [15]  # L5

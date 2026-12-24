@@ -61,7 +61,7 @@ ros2 launch lekiwi_navigation navigation.launch.py mission:=slam map_name:=livin
 
 **Speed limits.** The joystick axis scales in `lekiwi_control/config/base_teleop.yaml` set the speed limits. `nav2.launch.py` reads their absolute values from the installed `lekiwi_control` package and overrides the MPPI, behavior-server rotation and velocity smoother limits after loading `params_file`; this also applies to custom parameter files. `nav2.yaml` may lower the spin speed below the yaw limit with `behavior_server.max_rotational_vel` (0.4 rad/s; the launch applies the smaller of the two): a spin stops late by about its speed times 0.25 s, and at 0.8 rad/s a 90° spin overshot by 10°, at 0.4 rad/s by 3 to 5°. Keep acceleration and controller tuning in `nav2.yaml`. After changing the teleop scales, rebuild `lekiwi_control` (if you use a copied install) and restart the stack. Negative scales invert axes; zero or non-finite scales and nonzero offsets are rejected. Launch through `nav2.launch.py` to apply the derived limits.
 
-**Update rates.** The EKF runs at 30 Hz with `predict_to_current_time: true`. The Nav2 controller (MPPI) runs at 10 Hz (`model_dt` 0.1; 20 Hz with 0.05 stalled it at about 0.01 m/s), the behavior server and waypoint follower at 20 Hz, the local costmap at 10 Hz, and `nav2_target_node` publishes at 15 Hz.
+**Update rates.** The EKF runs at 30 Hz with `predict_to_current_time: true`. The Nav2 controller (MPPI) runs at 10 Hz (`model_dt` 0.1; 20 Hz with 0.05 stalled it at about 0.01 m/s), the behavior server and waypoint follower at 20 Hz, the local costmap at 10 Hz, and `nav2_target_node` publishes at 30 Hz while the target or the robot moves, and at 5 Hz at rest.
 
 **Driving style.** MPPI uses the omni motion model and prefers to face the path and drive forward, so the depth camera looks where the robot goes, but it can still strafe, reverse or rotate when the situation needs it (`vy_std`, `PathAngleCritic` and `PreferForwardCritic` in `nav2.yaml`).
 
@@ -73,7 +73,21 @@ ros2 launch lekiwi_navigation navigation.launch.py mission:=slam map_name:=livin
 
 ### Maps and zones
 
-Saving a map (the `/save_map` service, bound to the Screenshot button) writes a timestamped folder under `maps/` with the map, the SLAM pose graph, the robot's pose for localization start-up, and a `filters/` folder with placeholder masks. Use the folder name as `map_name` (rename it first if you like). No-go and speed-limited zones are the images `filters/keepout_mask.pgm` and `speed_mask.pgm`, which start as no-op placeholders; edit them in an image editor to add zones. Maps are not committed to the repository.
+Saving a map (the `/save_map` service, bound to L5) writes over the current map. If there is no current map, it writes a new timestamped folder under `maps/`. A map folder holds the map, the SLAM pose graph, the robot's pose for localization start-up, and a `filters/` folder with placeholder masks. Use the folder name as `map_name` (rename it first if you like). No-go and speed-limited zones are the images `filters/keepout_mask.pgm` and `speed_mask.pgm`, which start as no-op placeholders; edit them in an image editor to add zones. Maps are not committed to the repository.
+
+When `/save_map` writes over a map, the old files move to `<map>/previous/<timestamp>/`. To start another map, clear the current one and save.
+
+### Mapping, localization and clearing at run time
+
+With `mission:=map` or `mission:=slam`, `map_saver_node` can change what slam_toolbox does without a restart of the stack. Only one slam_toolbox process runs at a time. These services do not exist with AMCL.
+
+| Interface | Type | What it does |
+|---|---|---|
+| `/localization` | `std_srvs/SetBool` | `true`: saves the map, then replaces the mapping node with the localization node at the current pose. `false`: goes back to mapping on the same map. R5 toggles it |
+| `/clear_map` | `std_srvs/Trigger` | While mapping: starts an empty map; saved files stay. While localizing: loads the saved map again and drops the recent scans |
+| `/map_status` | `std_msgs/String`, latched | Mode, current map name, last result and its time |
+
+Each of these stops navigation first where the map changes. `/save_map` works while mapping only; while localizing it answers that it cannot save. A pose graph from an older slam_toolbox release may not load; slam_toolbox then starts with an empty map, so check the map before you save over it.
 
 ## How it works
 
@@ -109,7 +123,7 @@ The waypoint patrol is driven by three `SetBool` services, bound to joystick but
 
 | Service | What it does |
 |---------|--------------|
-| `/record_waypoint` | Records the robot's current pose as the next waypoint; while patrolling, it joins at the start of the next loop |
+| `/record_waypoint` | Records the robot's current pose as the next waypoint; while patrolling, it joins at the start of the next loop. The markers are latched, so a late viewer also gets them |
 | `/waypoint_follow` | `true` starts or resumes the patrol (looping per `wp_loops`), `false` pauses it |
 | `/reset_waypoints` | Cancels the patrol and clears all waypoints |
 
@@ -123,7 +137,7 @@ stateDiagram-v2
     WaitingToResume --> Stopped: /waypoint_follow false, or /reset_waypoints
 ```
 
-Stopping keeps the waypoints and the position, so the next start continues at the same waypoint; `/reset_waypoints` forgets both. A goal sent from RViz or Foxglove during a patrol is treated as a detour, and the patrol resumes afterwards. A waypoint that fails repeatedly is dropped. With `diagnostics:=true`, the patrol's progress is published on `/diagnostics`.
+A list with one waypoint is driven to once, not looped. Stopping keeps the waypoints and the position, so the next start continues at the same waypoint; `/reset_waypoints` forgets both. A goal sent from RViz or Foxglove during a patrol is treated as a detour, and the patrol resumes afterwards. A waypoint that fails repeatedly is dropped. With `diagnostics:=true`, the patrol's progress is published on `/diagnostics`.
 
 ## Display-only 3D maps
 

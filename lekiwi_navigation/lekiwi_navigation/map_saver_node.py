@@ -6,17 +6,22 @@ One std_srvs/srv/SetBool service, usable from joy_teleop button bindings or Foxg
 "Call Service" panel:
 
   /save_map
-      true  - save the map (slam_toolbox save_map + serialize_map) into a timestamped
-              directory under maps/, plus the robot's current map-frame pose for
-              localization startup, plus a filters/ subdirectory containing placeholder
-              keepout/speed masks sized to match the saved map.
-              Rejected if a save is already in progress.
+      true  - save the map (slam_toolbox save_map + serialize_map) over the current map, or into
+              a new timestamped directory under maps/ if there is none, plus the robot's current
+              map-frame pose for localization startup, plus a filters/ subdirectory containing
+              placeholder keepout/speed masks sized to match the saved map.
+              Rejected while another map operation runs.
       false - no-op
+
+/localization, /clear_map and /map_status are described in slam_swap.py, which also handles
+the /save_map calls.
 
 Parameters
 ----------
-    save_timeout  float  Seconds before a stuck save/serialize chain is forcibly cleared,
-                          so /save_map doesn't refuse every later call (default: 15.0)
+    save_timeout  float  Seconds to wait for slam_toolbox to answer a save (default: 15.0)
+
+The node runs on one thread. Its service handlers are coroutines: they wait for other services
+with wait(), sleep() and call(), which hand the thread back to the executor.
 
 """
 
@@ -24,17 +29,23 @@ from datetime import datetime
 import math
 import os
 import signal
+import time
 
-from lekiwi_navigation.util_tf_on_demand import lookup_transform
+from lekiwi_navigation.slam_swap import SlamSwap
 from PIL import Image
 import rclpy
+from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.clock import Clock, ClockType
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import qos_profile_services_default
 from rclpy.service_introspection import ServiceIntrospectionState
 from rclpy.signals import SignalHandlerOptions
+from rclpy.task import Future
+from rclpy.time import Time
 from slam_toolbox.srv import SaveMap, SerializePoseGraph
 from std_srvs.srv import SetBool
+import tf2_ros
 import yaml
 
 
@@ -56,135 +67,114 @@ class MapSaverNode(Node):
         self.declare_parameter('base_frame', 'base_footprint')
         self._save_timeout = self.get_parameter('save_timeout').value
 
-        self._save_client = self.create_client(SaveMap, 'slam_toolbox/save_map')
+        # One thread: a handler that waits must not block its group, so the group is reentrant.
+        self.group = ReentrantCallbackGroup()
+        self._steady = Clock(clock_type=ClockType.STEADY_TIME)
+        self._save_client = self.create_client(
+            SaveMap, 'slam_toolbox/save_map', callback_group=self.group
+        )
         self._serialize_client = self.create_client(
-            SerializePoseGraph, 'slam_toolbox/serialize_map'
+            SerializePoseGraph, 'slam_toolbox/serialize_map', callback_group=self.group
         )
 
-        self._saving = False
-        self._save_watchdog = None
-        self._save_generation = 0  # bumped per save; lets late callbacks detect they're stale
-
+        self.swap = SlamSwap(self)
         # Introspection lets a listener (e.g. the audio indicator node) observe every
         # call's request+response on /save_map/_service_event, regardless of caller.
-        save_srv = self.create_service(SetBool, 'save_map', self._handle_save)
+        save_srv = self.create_service(
+            SetBool, 'save_map', self.swap.handle_save, callback_group=self.group
+        )
         save_srv.configure_introspection(
             self.get_clock(), qos_profile_services_default, ServiceIntrospectionState.CONTENTS
         )
         self.get_logger().info(f'map_saver_node ready: /save_map -> {self._maps_dir!r}')
 
-    def _handle_save(self, request: SetBool.Request, response: SetBool.Response):
-        """Start a map save, rejecting if one is already in progress."""
-        if not request.data:
-            response.success = True
-            response.message = 'No-op (set data: true to save).'
-            return response
+    async def wait(self, future, timeout):
+        """Wait for a future without blocking the executor; return False on timeout."""
+        woken = Future(executor=self.executor)
 
-        if self._saving:
-            response.success = False
-            response.message = (
-                f'Save already in progress (clears automatically after '
-                f'{self._save_timeout:.0f}s if stuck).'
-            )
-            return response
+        def wake(*_):
+            if not woken.done():
+                woken.set_result(None)
 
-        self._trigger_save()
-        response.success = True
-        response.message = f'Save started: {self._map_name!r}'
-        self.get_logger().info(response.message)
-        return response
-
-    def _trigger_save(self):
-        """Create the timestamped output directory and call /slam_toolbox/save_map."""
-        self._saving = True
-        self._save_generation += 1
-        gen = self._save_generation
-        timestamp = datetime.now().strftime('%Y_%m_%d_%H_%M_%S')
-        save_dir = os.path.join(self._maps_dir, timestamp)
-        os.makedirs(save_dir, exist_ok=True)
-        self._map_name = os.path.join(save_dir, 'map')
-        self.get_logger().info(f'Saving map to {self._map_name!r} …')
-
-        if not self._save_client.wait_for_service(timeout_sec=2.0):
-            self.get_logger().error('/slam_toolbox/save_map service not available')
-            self._saving = False
-            return
-        if not self._serialize_client.wait_for_service(timeout_sec=2.0):
-            self.get_logger().error('/slam_toolbox/serialize_map service not available')
-            self._saving = False
-            return
-
-        self._save_watchdog = self.create_timer(
-            self._save_timeout, lambda: self._on_save_watchdog(gen)
-        )
-
-        save_req = SaveMap.Request()
-        save_req.name.data = self._map_name
-
-        future = self._save_client.call_async(save_req)
-        future.add_done_callback(lambda f: self._on_save_done(f, gen))
-
-    def _on_save_watchdog(self, gen: int):
-        """
-        Clear a save operation that has exceeded its timeout.
-
-        Force-clear a save/serialize chain that never finished (e.g. a slam_toolbox
-        lifecycle hiccup dropping the response), so /save_map isn't stuck refusing forever.
-        """
-        if gen != self._save_generation:
-            return  # stale watchdog for a save already superseded by a newer one - ignore
-        self._clear_saving()
-        self.get_logger().error(
-            f'Save watchdog fired after {self._save_timeout:.0f}s - the chain never '
-            'completed. Cleared the in-progress flag; check whether map/pose-graph files '
-            'were actually written before retrying.'
-        )
-
-    def _clear_saving(self):
-        """Cancel the watchdog if still pending and clear the in-progress flag."""
-        if self._save_watchdog is not None:
-            self._save_watchdog.cancel()
-            self._save_watchdog = None
-        self._saving = False
-
-    def _on_save_done(self, future, gen: int):
-        """
-        Log the save_map result, create placeholder filter masks, then serialize.
-
-        gen guards against racing a save superseded by a newer one.
-        """
-        if gen != self._save_generation:
-            self.get_logger().warning(
-                'Ignoring a save_map result from a save that was superseded by a newer one.'
-            )
-            return
-
+        timer = self.create_timer(timeout, wake, callback_group=self.group, clock=self._steady)
+        future.add_done_callback(wake)
         try:
-            result = future.result()
-            if result.result == 0:
-                self.get_logger().info(f'Map saved: {self._map_name}.pgm / .yaml')
-                self._create_placeholder_filters()
-            else:
-                self.get_logger().error(f'save_map returned error code {result.result}')
-        except Exception as e:
-            self.get_logger().error(f'save_map call failed: {e}')
+            await woken
+        finally:
+            self.destroy_timer(timer)
+        return future.done()
 
-        # Now serialize the pose graph for use with mission:=slam localization
-        ser_req = SerializePoseGraph.Request()
-        ser_req.filename = self._map_name
+    async def sleep(self, seconds):
+        """Sleep while the executor serves other callbacks."""
+        await self.wait(Future(executor=self.executor), seconds)
 
-        future2 = self._serialize_client.call_async(ser_req)
-        future2.add_done_callback(lambda f: self._on_serialize_done(f, gen))
+    async def call(self, client, request, timeout=None):
+        """Call a service and return its reply; raise if it is absent or silent."""
+        deadline = time.monotonic() + 10.0
+        while not client.service_is_ready():
+            if time.monotonic() > deadline:
+                raise RuntimeError(f'{client.srv_name} is not available')
+            await self.sleep(0.2)
+        future = client.call_async(request)
+        if not await self.wait(future, timeout or self._save_timeout):
+            client.remove_pending_request(future)
+            raise RuntimeError(f'{client.srv_name} did not answer')
+        return future.result()
 
-    def _create_placeholder_filters(self):
+    async def pose(self, timeout=2.0):
+        """Return (x, y, yaw) of the robot in the map."""
+        frames = (
+            self.get_parameter('map_frame').value, self.get_parameter('base_frame').value
+        )
+        # Listen only while asked: a permanent listener decodes every /tf message.
+        buffer = tf2_ros.Buffer()
+        listener = tf2_ros.TransformListener(buffer, self, spin_thread=False)
+        try:
+            deadline = time.monotonic() + timeout
+            while not buffer.can_transform(*frames, Time()) and time.monotonic() < deadline:
+                await self.sleep(0.05)
+            tf = buffer.lookup_transform(*frames, Time()).transform
+        finally:
+            listener.unregister()
+        q = tf.rotation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        return tf.translation.x, tf.translation.y, yaw
+
+    def _new_folder(self):
+        """Create a folder that did not exist: a save must never write into another map."""
+        stem = os.path.join(self._maps_dir, datetime.now().strftime('%Y_%m_%d_%H_%M_%S'))
+        folder, number = stem, 1
+        while os.path.exists(folder):
+            number += 1
+            folder = f'{stem}_{number}'
+        os.makedirs(folder)
+        return folder
+
+    async def save(self):
+        """Write map, filter masks, pose graph and starting pose into a new folder; return it."""
+        folder = self._new_folder()
+        name = os.path.join(folder, 'map')
+        self.get_logger().info(f'Saving map to {name!r}')
+        request = SaveMap.Request()
+        request.name.data = name
+        if (await self.call(self._save_client, request)).result != 0:
+            raise RuntimeError('slam_toolbox did not save the map')
+        self._create_placeholder_filters(name)
+        request = SerializePoseGraph.Request(filename=name)
+        if (await self.call(self._serialize_client, request)).result != 0:
+            raise RuntimeError('slam_toolbox did not save the pose graph')
+        await self._save_starting_pose(folder)
+        return folder
+
+    def _create_placeholder_filters(self, map_name):
         """Create filters/ with no-op keepout/speed masks sized to match the saved map."""
-        save_dir = os.path.dirname(self._map_name)
+        save_dir = os.path.dirname(map_name)
         filters_dir = os.path.join(save_dir, 'filters')
         try:
             os.makedirs(filters_dir, exist_ok=True)
-            with open(f'{self._map_name}.yaml') as f:
+            with open(f'{map_name}.yaml') as f:
                 map_yaml = yaml.safe_load(f)
-            width, height = Image.open(f'{self._map_name}.pgm').size
+            width, height = Image.open(f'{map_name}.pgm').size
 
             mask = Image.new('L', (width, height), 255)
             mask_configs = {
@@ -211,51 +201,13 @@ class MapSaverNode(Node):
                 f'unavailable for this map until masks exist: {e}'
             )
 
-    def _on_serialize_done(self, future, gen: int):
-        """
-        Log the serialize_map result, then save the starting pose.
-
-        gen is checked first for the same reason as in _on_save_done.
-        """
-        if gen != self._save_generation:
-            self.get_logger().warning(
-                'Ignoring a serialize_map result from a save that was superseded by a newer one.'
-            )
-            return
-
+    async def _save_starting_pose(self, folder):
+        """Write starting_pose.yaml next to the map files."""
         try:
-            result = future.result()
-            if result.result == 0:
-                self.get_logger().info(
-                    f'Pose graph serialized: {self._map_name}.posegraph / .data'
-                )
-            else:
-                self.get_logger().error(f'serialize_map returned error code {result.result}')
-        except Exception as e:
-            self.get_logger().error(f'serialize_map call failed: {e}')
-        finally:
-            self._save_starting_pose()
-            self._clear_saving()
-
-    def _save_starting_pose(self):
-        """Look up map→base_footprint and write starting_pose.yaml next to the map files."""
-        save_dir = os.path.dirname(self._map_name)
-        try:
-            tf_stamped = lookup_transform(
-                self.get_parameter('map_frame').value, self.get_parameter('base_frame').value
-            )
-            t = tf_stamped.transform.translation
-            q = tf_stamped.transform.rotation
-            theta = math.atan2(
-                2.0 * (q.w * q.z + q.x * q.y),
-                1.0 - 2.0 * (q.y * q.y + q.z * q.z),
-            )
-            pose_file = os.path.join(save_dir, 'starting_pose.yaml')
-            with open(pose_file, 'w') as f:
-                yaml.dump({'x': float(t.x), 'y': float(t.y), 'theta': float(theta)}, f)
-            self.get_logger().info(
-                f'Starting pose saved: x={t.x:.3f} y={t.y:.3f} theta={theta:.3f}'
-            )
+            x, y, theta = await self.pose()
+            with open(os.path.join(folder, 'starting_pose.yaml'), 'w') as f:
+                yaml.dump({'x': float(x), 'y': float(y), 'theta': float(theta)}, f)
+            self.get_logger().info(f'Starting pose saved: x={x:.3f} y={y:.3f} theta={theta:.3f}')
         except Exception as e:
             self.get_logger().warning(
                 f'Could not save starting pose (localization will start at map origin): {e}'
@@ -283,6 +235,7 @@ def main(args=None):
     finally:
         for signum in (signal.SIGINT, signal.SIGTERM):
             signal.signal(signum, signal.SIG_IGN)  # ros2 launch repeats Ctrl+C; finish cleanup
+        node.swap.shutdown()
         executor.shutdown()
         node.destroy_node()
         rclpy.try_shutdown()

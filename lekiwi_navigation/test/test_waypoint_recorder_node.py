@@ -62,3 +62,10 @@ def test_waypoint_is_recorded_between_the_configured_frames(node):
         lookup.assert_called_once_with(f'{prefix}map', f'{prefix}base_footprint')
         assert response.success
         assert node._waypoints[-1].header.frame_id == f'{prefix}map'
+
+
+@pytest.mark.parametrize('count, passes', [(1, 1), (2, 2**32 - 1)])
+def test_only_two_or_more_waypoints_loop(node, count, passes):
+    node._number_of_loops = 0
+    node._waypoints = [object()] * count
+    assert node._total_passes() == passes

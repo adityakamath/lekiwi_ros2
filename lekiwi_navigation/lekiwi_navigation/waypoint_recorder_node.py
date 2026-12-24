@@ -156,7 +156,10 @@ class WaypointRecorderNode(Node):
         self._failed_waypoint = None
         self._consecutive_failures = 0
 
-        self._marker_pub = self.create_publisher(MarkerArray, marker_topic, 10)
+        # Transient local: a viewer that connects late still gets the current markers.
+        self._marker_pub = self.create_publisher(
+            MarkerArray, marker_topic,
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self._diagnostics_pub = self.create_publisher(DiagnosticArray, diagnostics_topic, 10)
         self._plan_pubs = [self.create_publisher(Path, topic, 10) for topic in _PLAN_TOPICS]
         self._action_client = ActionClient(self, FollowWaypoints, 'follow_waypoints')
@@ -336,9 +339,8 @@ class WaypointRecorderNode(Node):
             return response
 
         resuming, start_index = self._send_patrol_goal()
-        passes_desc = (
-            'continuous' if self._number_of_loops == 0 else f'{self._number_of_loops} pass(es)'
-        )
+        passes = self._total_passes()
+        passes_desc = 'continuous' if passes == _UINT32_MAX else f'{passes} pass(es)'
         response.success = True
         response.message = (
             f'Patrol {"resumed at" if resuming else "requested:"} waypoint {start_index}, '
@@ -352,8 +354,11 @@ class WaypointRecorderNode(Node):
         Return the configured number of waypoint-list passes.
 
         Total passes through the waypoint list (the number_of_loops parameter's 0 means loop
-        forever, mapped here to the action field's max representable value).
+        forever, mapped here to the action field's max representable value). One waypoint is
+        visited once: a robot already there would finish and resend it several times a second.
         """
+        if len(self._waypoints) == 1:
+            return 1
         return self._number_of_loops if self._number_of_loops > 0 else _UINT32_MAX
 
     def _send_patrol_goal(self):
@@ -501,6 +506,11 @@ class WaypointRecorderNode(Node):
             self._clear_plan_visualizations()
             self._publish_diagnostics(active=False)
             self.get_logger().info('Patrol finished.')
+            if self._pending_waypoints:
+                # No next loop will pick them up: keep them for the next start.
+                self._waypoints.extend(self._pending_waypoints)
+                self._pending_waypoints = []
+                self._publish_markers()
             return
 
         # Not a deliberate stop - wait until /navigate_to_pose is free, then resume; tracks

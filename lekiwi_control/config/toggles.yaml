@@ -1,6 +1,6 @@
 /**/bool_toggle_node:
   ros__parameters:
-    toggles: ["emergency_stop", "twist_switch", "waypoint_follow"]
+    toggles: ["emergency_stop", "twist_switch", "waypoint_follow", "localization"]
 
     emergency_stop:
       trigger_service: emergency_stop_toggle
@@ -16,3 +16,10 @@
       trigger_service: waypoint_follow_toggle
       target_service: waypoint_follow
       initial_state: false
+
+    # true: localization. false: mapping (map_saver_node).
+    localization:
+      trigger_service: localization_toggle
+      target_service: localization
+      initial_state: false
+      send_initial_state: false
