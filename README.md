@@ -162,6 +162,8 @@ source install/setup.bash
 - **ToF imager (real robot):** enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses, e.g. `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python` (details in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use)). Without it the ToF node exits at start with `No module named 'vl53l5cx'`; set `vl53l5cx: false` in `hardware.yaml` to skip it.
 - **Camera:** set `enable_camera:=false`; the Gemini 2 driver is not covered on this branch.
 
+Windows is not supported yet.
+
 ## Running
 
 Raise the robot so its wheels are off the ground for the first run:

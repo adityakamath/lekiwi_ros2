@@ -36,7 +36,7 @@
   <exec_depend>mujoco_ros2_control</exec_depend>
   <!-- Plugins and filters used in simulation -->
   <exec_depend>mujoco_ros2_control_plugins</exec_depend>
-  <exec_depend>mujoco_3d_lidar</exec_depend>
+  <exec_depend version_gte="0.1.5">mujoco_3d_lidar</exec_depend>
   <exec_depend>laser_filters</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
   <exec_depend>image_transport</exec_depend>
