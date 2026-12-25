@@ -220,6 +220,8 @@ Geometry is expanded from `lekiwi_description/urdf/base.urdf.xacro`; the base an
 
 Contact, friction, servo dynamics and inertias are uncalibrated approximations, with no torque-speed curves, backlash or sensor noise. The model supports one unprefixed robot only.
 
+On Kilted, the LiDAR mesh is missing from the model, so the viewer does not show the LD06. Kilted provides `mujoco_3d_lidar` 0.1.4, which casts rays against the sensor's own body; with the mesh in place, `/scan` has no valid ranges. Version 0.1.5 excludes that body.
+
 ## Tests
 
 ```sh
