@@ -12,6 +12,7 @@
   <author email="adityakamath@live.com">Aditya Kamath</author>
   <buildtool_depend>ament_python</buildtool_depend>
   <exec_depend>lekiwi_description</exec_depend>
+  <exec_depend>mujoco_ros2_control</exec_depend>
   <exec_depend>mujoco_ros2_control_plugins</exec_depend>
   <exec_depend>mujoco_ros2_plugins</exec_depend>
   <exec_depend>xacro</exec_depend>

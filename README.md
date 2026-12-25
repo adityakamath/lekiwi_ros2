@@ -165,6 +165,8 @@ source install/setup.bash
 - **SLAM:** the lifecycle manager does not monitor `slam_toolbox` for crashes or hangs until the `ros-lyrical-slam-toolbox` package includes [slam_toolbox#921](https://github.com/SteveMacenski/slam_toolbox/pull/921).
 - **Simulation (`sim:=true`):** `sudo apt install ros-lyrical-mujoco-ros2-control ros-lyrical-mujoco-ros2-control-plugins` and `pip install -r lekiwi_mujoco/requirements.txt`; see [`lekiwi_mujoco`](lekiwi_mujoco/README.md#requirements).
 
+Windows is not supported yet.
+
 ## Running
 
 Try it in simulation first (no hardware, no camera driver):

@@ -464,10 +464,8 @@ def use_native_lidar(xml):
     frame = next((e for e in root.iter('body') if e.get('name') == 'laser_frame'), None)
     if frame is None:
         return xml
-    # The plugin excludes no body from its rays (the rangefinders excluded their own), so the
-    # visual LD06 mesh around the site would be hit at zero range and blank the whole scan.
-    for geom in [e for e in frame if e.tag == 'geom']:
-        frame.remove(geom)
+    # The LD06 mesh stays on this body for the viewer: the plugin (0.1.5 or newer) does not
+    # cast rays against the body of its own site.
     ET.SubElement(frame, 'site', name='lidar', pos='0 0 0', group='4')
     plugin = ET.Element('plugin', plugin='mujoco.plugin.lidar')
     instance = ET.SubElement(plugin, 'instance', name='lidar')
