@@ -161,6 +161,8 @@ source install/setup.bash
 - **Real camera:** build the Orbbec Gemini 2 driver, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` as given there, or a workspace-wide `colcon build` fails on it.
 - **Simulation (`sim:=true`):** `sudo apt install ros-kilted-mujoco-ros2-control ros-kilted-mujoco-ros2-control-plugins` and `pip install -r lekiwi_mujoco/requirements.txt`; see [`lekiwi_mujoco`](lekiwi_mujoco/README.md#requirements).
 
+Windows is not supported yet.
+
 ## Running
 
 Try it in simulation first (no hardware, no camera driver):
