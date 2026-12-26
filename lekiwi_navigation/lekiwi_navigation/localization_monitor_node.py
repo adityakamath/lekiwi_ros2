@@ -17,8 +17,8 @@ A localiser is one that listens on /initialpose. The scan, map and TF subscripti
 while there is one: decoding them costs CPU that mapping does not need to spend.
 """
 
-import numpy as np
 from nav_msgs.msg import OccupancyGrid
+import numpy as np
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
