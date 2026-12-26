@@ -47,6 +47,16 @@ def launch_setup(context, *args, **kwargs):
     if mission in ('slam', 'amcl') and not map_name:
         raise RuntimeError(f'[slam.launch.py] mission:={mission} requires map_name to be set.')
 
+    # /localization_state: both localisers need it, and slam_toolbox can switch to one at run time.
+    monitor = Node(
+        package='lekiwi_navigation',
+        executable='localization_monitor_node',
+        name='localization_monitor_node',
+        output='screen',
+        parameters=[{'use_sim_time': use_sim_time,
+                     'map_frame': f"{LaunchConfiguration('frame_prefix').perform(context)}map"}],
+    )
+
     # Translate the user-facing mission to the internal backend/mode.
     if mission == 'map':
         slam_mode = 'map'
@@ -165,7 +175,7 @@ def launch_setup(context, *args, **kwargs):
             )
         )
 
-        return actions
+        return actions + [monitor]
 
     else:  # amcl
         # ── map_server + AMCL ──────────────────────────────────────────────
@@ -221,6 +231,7 @@ def launch_setup(context, *args, **kwargs):
             )
 
         return [
+            monitor,
             Node(
                 package='nav2_map_server',
                 executable='map_server',

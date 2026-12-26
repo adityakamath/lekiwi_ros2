@@ -29,6 +29,7 @@ setup(
         'console_scripts': [
             'nav2_target_node = lekiwi_navigation.nav2_target_node:main',
             'map_saver_node = lekiwi_navigation.map_saver_node:main',
+            'localization_monitor_node = lekiwi_navigation.localization_monitor_node:main',
             'waypoint_recorder_node = lekiwi_navigation.waypoint_recorder_node:main',
         ],
     },
