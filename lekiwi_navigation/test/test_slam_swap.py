@@ -1,9 +1,10 @@
 """Tests for the files that a switch to localization saves, and for clearing the map."""
 
 import asyncio
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from lekiwi_navigation.slam_swap import is_saved, MAP_FILES, map_stem, merge_save, SlamSwap
+import pytest
 import yaml
 
 
@@ -87,3 +88,27 @@ def test_clear_empties_the_map_while_mapping_and_reloads_it_while_localizing():
     swap._start_slam.assert_awaited_once_with('localization', swap._node.pose.return_value)
     swap._node.call.assert_not_awaited()  # the reset service would empty the saved map's graph
     assert swap._folder == '/maps/room'
+
+
+def _start(exits):
+    """Start slam_toolbox with one faked process per entry of `exits`: its exit code, or None."""
+    swap = _swap('/maps/room')
+    swap.stop_slam = AsyncMock()
+    swap._node.get_parameter.return_value.value = 'map'
+    children = [MagicMock(**{'poll.return_value': code}) for code in exits]
+    # A process that exited never answers.
+    swap._node.wait.side_effect = lambda *_: swap._child.poll() is None
+    with patch('subprocess.Popen', side_effect=children) as popen, \
+            patch('lekiwi_navigation.slam_swap.get_package_prefix', return_value='/opt'), \
+            patch('lekiwi_navigation.slam_swap.get_package_share_directory', return_value='/opt'):
+        asyncio.run(swap._start_slam('mapping', (0.0, 0.0, 0.0)))
+    return popen
+
+
+def test_a_node_that_crashes_at_start_is_started_once_more():
+    assert _start([-11, None]).call_count == 2
+
+
+def test_a_second_crash_is_reported():
+    with pytest.raises(RuntimeError, match='crashed'):
+        _start([-11, -11])

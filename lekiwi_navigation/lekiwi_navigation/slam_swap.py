@@ -287,7 +287,8 @@ class SlamSwap:
     async def stop_slam(self):
         """Stop the slam_toolbox that runs: ours, or the one from the same launch."""
         if self._child is not None:
-            pids = [self._child.pid]
+            # One that crashed is gone already.
+            pids = [self._child.pid] if self._child.poll() is None else []
         else:
             # Siblings only, so that another stack on this computer is never touched.
             found = subprocess.run(
@@ -344,12 +345,44 @@ class SlamSwap:
         ]
         for name, value in values.items():
             command += ['-p', f'{name}:={value}']
-        self._child = subprocess.Popen(command)
-        for transition in (Transition.TRANSITION_CONFIGURE, Transition.TRANSITION_ACTIVATE):
-            request = ChangeState.Request()
-            request.transition.id = transition
-            if not (await self._node.call(self._change_state, request, 90.0)).success:
-                raise RuntimeError(f'the {mode} node did not start')
+        # slam_toolbox can crash as it starts (a segmentation fault), so it gets a second try.
+        for attempt in (1, 2):
+            self._child = subprocess.Popen(command)
+            try:
+                for transition in (Transition.TRANSITION_CONFIGURE, Transition.TRANSITION_ACTIVATE):
+                    await self._change(transition, mode)
+                return
+            except RuntimeError:
+                if attempt == 2 or self._child.poll() is None:
+                    raise
+                node.get_logger().warning(f'The {mode} node crashed at start; starting it again')
+                await self.stop_slam()
+
+    async def _change(self, transition, mode):
+        """Run one lifecycle transition of the new node, and give up at once if it exits."""
+        client = self._change_state
+        deadline = time.monotonic() + 100.0
+
+        def check():
+            if self._child.poll() is not None:
+                raise RuntimeError(f'the {mode} node crashed')
+            if time.monotonic() > deadline:
+                raise RuntimeError(f'the {mode} node did not answer')
+
+        while not client.service_is_ready():
+            check()
+            await self._node.sleep(0.2)
+        request = ChangeState.Request()
+        request.transition.id = transition
+        future = client.call_async(request)
+        while not await self._node.wait(future, 1.0):
+            try:
+                check()
+            except RuntimeError:
+                client.remove_pending_request(future)
+                raise
+        if not future.result().success:
+            raise RuntimeError(f'the {mode} node did not start')
 
     def shutdown(self):
         """Stop the slam_toolbox this node started, when the stack stops."""
