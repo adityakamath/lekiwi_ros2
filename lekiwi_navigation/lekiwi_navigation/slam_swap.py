@@ -349,7 +349,8 @@ class SlamSwap:
         for attempt in (1, 2):
             self._child = subprocess.Popen(command)
             try:
-                for transition in (Transition.TRANSITION_CONFIGURE, Transition.TRANSITION_ACTIVATE):
+                for transition in (Transition.TRANSITION_CONFIGURE,
+                                   Transition.TRANSITION_ACTIVATE):
                     await self._change(transition, mode)
                 return
             except RuntimeError:
