@@ -133,10 +133,10 @@ Install once per robot (needs `sudo`; the services run as the user who runs `sud
 
 ```bash
 sudo lekiwi_bringup/systemd/install-services.sh
-sudo -E ros2 run ros2_launch_manager cli install --config $PWD/lekiwi_bringup/config/launch_manager.yaml --env ROS_LOG_DIR=/dev/shm/ros_log
+sudo -E ros2 run ros2_launch_manager cli install --config $PWD/lekiwi_bringup/config/launch_manager.yaml --env ROS_LOG_DIR=/dev/shm/ros_log --env LEKIWI_ROS2=$PWD
 ```
 
-The second command needs the workspace sourced and `RMW_IMPLEMENTATION=rmw_zenoh_cpp` set. Add `--dry-run` to see the unit first. Then remove the old `@reboot` lines for the web router and the launch manager from the crontab (`crontab -e`), or the processes start twice. Check with `systemctl status lekiwi-web-router ros2-launch-manager`. The web router script reads `ROS_DISTRO` (default `jazzy`).
+Run both from the `lekiwi_ros2` checkout, wherever it is: `LEKIWI_ROS2` tells the `amcl` entry where `lekiwi_navigation/maps` is (set it too when you start the manager by hand). The second command needs the workspace sourced and `RMW_IMPLEMENTATION=rmw_zenoh_cpp` set. Add `--dry-run` to see the unit first. Then remove the old `@reboot` lines for the web router and the launch manager from the crontab (`crontab -e`), or the processes start twice. Check with `systemctl status lekiwi-web-router ros2-launch-manager`. The web router script reads `ROS_DISTRO` (default `jazzy`).
 
 ## Raspberry Pi 5 system settings
 
