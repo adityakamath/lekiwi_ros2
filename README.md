@@ -1,13 +1,10 @@
-# Kiwi ROS 2
+# Kiwi
 
 [![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy-blue?logo=ros)](https://docs.ros.org)
 [![CI](https://github.com/adityakamath/lekiwi_ros2/actions/workflows/ci.yml/badge.svg)](https://github.com/adityakamath/lekiwi_ros2/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 ROS 2 software stack for the Kiwi 3-wheel omnidirectional mobile robot. It provides holonomic drive with odometry, joystick teleoperation, SLAM and Nav2 navigation, motor diagnostics, battery monitoring, spoken status announcements and a MuJoCo simulation.
-
-> [!NOTE]
-> **Renamed.** Up to version 0.1.0 the packages were called `lekiwi_*` (for example `lekiwi_bringup` and `lekiwi.launch.py`). They are now `kiwi_*` (version 0.2.0). The repository keeps the name `lekiwi_ros2`. To keep the old names, use the release [`v0.1.0-jazzy`](https://github.com/adityakamath/lekiwi_ros2/releases/tag/v0.1.0-jazzy).
 
 > [!WARNING]
 > **The `jazzy` branch has not been tested with real hardware.**
