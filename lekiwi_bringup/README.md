@@ -18,7 +18,7 @@ The top-level launch files for LeKiwi. One command starts the whole system (cont
 | `config/diagnostic_aggregator.yaml` | The single top-level health view on `/diagnostics_agg` |
 | `config/launch_manager.yaml` | The `mapping` and `amcl` entries that `ros2_launch_manager` starts and stops (readiness node, e-stop before stop, battery guard) |
 | `udev/99-lekiwi.rules` | Stable device names for the LiDAR and servo bus |
-| `systemd/` | Boot services: Zenoh router, WebSocket router for the web page, launch manager, and `install-services.sh` |
+| `systemd/` | Zenoh router and web WebSocket router services, and `install-services.sh` |
 
 ## Requirements
 
@@ -156,15 +156,16 @@ Three services bring the robot to a state where the web page and clients can sta
 |---------|------|-------|
 | `zenohd.service` | `zenohd`, the router of the ROS 2 graph (`rmw_zenoh_cpp`) | skipped if you already installed a unit of that name |
 | `lekiwi-web-router.service` | `systemd/web_router.sh`: an `rmw_zenohd` with WebSocket listeners on port 7582, joined to `zenohd` | listens on the Tailscale address and localhost only, and waits until Tailscale has an address |
-| `lekiwi-launch-manager.service` | `systemd/launch_manager.sh`: [`ros2_launch_manager`](https://github.com/adityakamath/ros2_launch_manager) with `config/launch_manager.yaml` | starts and stops `/launch_manager/mapping` and `/launch_manager/amcl`; it has **no authentication**, so anyone who reaches the router can start the stack; stopping the service stops the stack |
+| `ros2-launch-manager.service` | [`ros2_launch_manager`](https://github.com/adityakamath/ros2_launch_manager) with `config/launch_manager.yaml`, installed by the manager's own installer | starts and stops `/launch_manager/mapping` and `/launch_manager/amcl`; it has **no authentication**, so anyone who reaches the router can start the stack |
 
 Install once per robot (needs `sudo`; the services run as the user who runs `sudo`, or the user you name):
 
 ```bash
 sudo lekiwi_bringup/systemd/install-services.sh
+sudo -E ros2 run ros2_launch_manager cli install --config $PWD/lekiwi_bringup/config/launch_manager.yaml --env ROS_LOG_DIR=/dev/shm/ros_log
 ```
 
-Then remove the old `@reboot` lines for the web router and the launch manager from the crontab (`crontab -e`), or the processes start twice. Check with `systemctl status lekiwi-web-router lekiwi-launch-manager`. The scripts read `ROS_DISTRO` (default `lyrical`) and `WS` (default `~/ros2_ws`).
+The second command needs the workspace sourced and `RMW_IMPLEMENTATION=rmw_zenoh_cpp` set. Add `--dry-run` to see the unit first. Then remove the old `@reboot` lines for the web router and the launch manager from the crontab (`crontab -e`), or the processes start twice. Check with `systemctl status lekiwi-web-router ros2-launch-manager`. The web router script reads `ROS_DISTRO` (default `kilted`).
 
 ## Raspberry Pi 5 system settings
 
