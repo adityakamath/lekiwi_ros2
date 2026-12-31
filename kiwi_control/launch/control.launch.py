@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from kiwi_control.service_events import public_service_events
+from kiwi_mujoco.hardware_config import load_hardware_config
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -31,8 +33,6 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.utilities import make_namespace_absolute, prefix_namespace
-from kiwi_control.service_events import public_service_events
-from kiwi_mujoco.hardware_config import load_hardware_config
 import yaml
 
 

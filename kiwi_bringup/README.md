@@ -22,7 +22,17 @@ The top-level launch files for Kiwi. One command starts the whole system (contro
 
 ## Requirements
 
-Build the packages and drivers described in the [repository installation instructions](../README.md#installation). The C++ point-cloud compressor requires `cloudini_lib`, `cloudini_ros`, `point_cloud_interfaces`, `rclcpp` and `rclcpp_components`; make these packages available in the workspace or underlay before building bringup. Use Cloudini 1.4.0 or newer: it writes the V6 wire format, so the Foxglove Cloudini extension must be 1.4.0 or newer too. The real Gemini 2 driver is built separately below.
+Build the packages and drivers described in the [repository installation instructions](../README.md#installation). The real Gemini 2 driver is built separately (see below).
+
+The C++ point-cloud compressor needs these packages in the workspace or underlay before you build bringup:
+
+- `cloudini_lib`
+- `cloudini_ros`
+- `point_cloud_interfaces`
+- `rclcpp`
+- `rclcpp_components`
+
+Use Cloudini 1.4.0 or newer. It writes the V6 wire format, so the Foxglove Cloudini extension must be 1.4.0 or newer too.
 
 ## Stable device names (udev)
 
@@ -99,11 +109,21 @@ flowchart TD
 
 The battery nodes only publish what the `ina260-battery-monitor` systemd service measured (see that package's README); without the service `/battery_state` stays silent. The ToF imager waits 20 s because its start-up stalls the shared I2C bus until the controllers are active.
 
-In simulation, control, the selected navigation path and optional diagnostics run. Enabled simulated sensors come from MuJoCo plugins; real sensor drivers, audio and the battery monitor are skipped. `sim:=true` also forces simulation time and mock hardware. The launch file turns off the controller's own `odom -> base_footprint`; the EKF publishes it.
+In simulation:
+
+- Control, the selected navigation path and the optional diagnostics run.
+- The enabled simulated sensors come from MuJoCo plugins.
+- Real sensor drivers, audio and the battery monitor are skipped.
+- `sim:=true` forces simulation time and mock hardware.
+- The launch file turns off the controller's own `odom -> base_footprint`. The EKF publishes it.
 
 ## Gemini 2 driver (real robot only)
 
-Build [OrbbecSDK_ROS2](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/kilted) from source (Kilted has no apt package). It is the submodule `modules/OrbbecSDK_ROS2`, pinned to a tested commit of a fork that adds a Kilted build fix and the `tf_prefix` parameter this robot's launch file passes. A plain `colcon build` of the workspace builds it.
+Build [OrbbecSDK_ROS2](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/kilted) from source (Kilted has no apt package):
+
+- It is the submodule `modules/OrbbecSDK_ROS2`.
+- It is pinned to a tested commit of a fork. The fork adds a Kilted build fix and the `tf_prefix` parameter this robot's launch file passes.
+- A plain `colcon build` of the workspace builds it.
 
 ```bash
 sudo apt-get update
@@ -135,9 +155,29 @@ The real camera is started by `gemini2.launch.py`; `sim:=true` and `enable_camer
 
 ## ToF imager
 
-The SparkFun VL53L5CX (8×8 zones, 45° field of view) faces up from the rear plate. `tof.launch.py` runs [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) as a lifecycle node with `config/tof.yaml`, configures it and activates it once configured. The 8×8 point cloud is `tof/pointcloud` (`sensor_msgs/PointCloud2`, ranging at the 10 Hz set in `config/tof.yaml`) in `tof_frame`: +z along the sensor's boresight (up), +x to the robot's right and +y forward. The frame's yaw is set in the URDF (see the [description README](../kiwi_description/README.md#tof-imager)). In simulation the same topic comes from the MuJoCo model (see [`kiwi_mujoco`](../kiwi_mujoco/README.md#tof-imager)); the same `vl53l5cx` hardware setting selects it there.
+The SparkFun VL53L5CX (8×8 zones, 45° field of view) faces up from the rear plate.
 
-Real robot only, once per robot: enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses (`pip3 install --break-system-packages ./modules/tof_imager_ros/vl53l5cx_python`; the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use) has the I2C steps). If the node exits at start, `ros2 launch` shows why: `No module named 'vl53l5cx'` means the library is missing from that Python, and `Sensor not alive` means wiring or the I2C address. Check it with:
+- `tof.launch.py` runs [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) as a lifecycle node with `config/tof.yaml`. It configures the node and activates it.
+- The 8×8 point cloud is `tof/pointcloud` (`sensor_msgs/PointCloud2`), ranging at the 10 Hz set in `config/tof.yaml`.
+- The frame is `tof_frame`: +z along the sensor's boresight (up), +x to the robot's right, +y forward.
+- The frame's yaw is set in the URDF (see the [description README](../kiwi_description/README.md#tof-imager)).
+- In simulation, the same topic comes from the MuJoCo model (see [`kiwi_mujoco`](../kiwi_mujoco/README.md#tof-imager)). The same `vl53l5cx` hardware setting selects it there.
+
+Real robot only, once per robot:
+
+- Enable I2C on the Raspberry Pi. The [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use) has the steps.
+- Install the sensor library into the system Python that ROS uses:
+
+```bash
+pip3 install --break-system-packages ./modules/tof_imager_ros/vl53l5cx_python
+```
+
+If the node exits at start, `ros2 launch` shows why:
+
+- `No module named 'vl53l5cx'`: the library is missing from that Python.
+- `Sensor not alive`: check the wiring and the I2C address.
+
+Check it with:
 
 ```bash
 ros2 lifecycle get /tof_imager         # active
@@ -156,15 +196,24 @@ Three services bring the robot to a state where the web page and clients can sta
 |---------|------|-------|
 | `zenohd.service` | `zenohd`, the router of the ROS 2 graph (`rmw_zenoh_cpp`) | skipped if you already installed a unit of that name |
 | `kiwi-web-router.service` | `systemd/web_router.sh`: an `rmw_zenohd` with WebSocket listeners on port 7582, joined to `zenohd` | listens on the Tailscale address and localhost only, and waits until Tailscale has an address |
-| `ros2-launch-manager.service` | [`ros2_launch_manager`](https://github.com/adityakamath/ros2_launch_manager) with `config/launch_manager.yaml`; the unit text comes from the manager's own `cli install --dry-run` | starts and stops `/launch_manager/mapping` and `/launch_manager/amcl`; it has **no authentication**, so anyone who reaches the router can start the stack |
+| `ros2-launch-manager.service` | [`ros2_launch_manager`](https://github.com/adityakamath/ros2_launch_manager) with `config/launch_manager.yaml`; its unit is made by `cli install --dry-run` | starts and stops `/launch_manager/mapping` and `/launch_manager/amcl`; **no authentication** (see the warning below) |
 
-Install once per robot, as yourself (the script asks for `sudo` itself; a plain `sudo` would hide the ROS environment from the launch manager installer). It works from any folder and any checkout location:
+> [!WARNING]
+> The launch manager has **no authentication**. Anyone who can reach the router can start the stack.
+
+Install once per robot, as yourself. The script asks for `sudo` itself, because a plain `sudo` would hide the ROS environment from the launch manager installer. It works from any folder and any checkout location:
 
 ```bash
 kiwi_bringup/systemd/install-services.sh              # add --cleanup to also trim the old powerlog copy, the journal and lttng-sessiond
 ```
 
-It installs the three units, tells the `amcl` entry where `kiwi_navigation/maps` is (`LEKIWI_ROS2` is the checkout it runs from; set it too when you start the manager by hand), restarts the services and prints their state. Run it again after you change a unit file or move the checkout. The web router script reads `ROS_DISTRO` (default `kilted`).
+The script:
+
+- installs the three units
+- tells the `amcl` entry where `kiwi_navigation/maps` is (`LEKIWI_ROS2` is the checkout it runs from; set it too when you start the manager by hand)
+- restarts the services and prints their state
+
+Run it again after you change a unit file or move the checkout. The web router script reads `ROS_DISTRO` (default `lyrical`).
 
 ## Raspberry Pi 5 system settings
 
@@ -185,7 +234,16 @@ Per-robot operating-system settings (not part of the repository) used on the ref
 `enable_camera:=false` keeps the fitted camera geometry but skips streaming.
 The real wrapper requests 640×360 color and 640×400 depth, with color at 10 FPS and depth at 5 FPS, all from `config/gemini2.yaml`;
 simulation uses the plugin YAML rate (5 Hz).
-`config/gemini2.yaml` also sets `depth_registration` (on: depth is aligned to color; off: depth keeps its own size), `enable_noise_removal_filter`, `enable_frame_sync`, `enable_ldp`, `enable_imu` and `laser_energy_level` (IR projector power, -1 = device default); all are required. `pointcloud:=true` needs `depth_registration: true` and the launch stops with an error otherwise.
+`config/gemini2.yaml` also sets these keys. All are required:
+
+- `depth_registration`: on aligns depth to color, off keeps depth at its own size
+- `enable_noise_removal_filter`
+- `enable_frame_sync`
+- `enable_ldp`
+- `enable_imu`
+- `laser_energy_level`: IR projector power, `-1` is the device default
+
+`pointcloud:=true` needs `depth_registration: true`. The launch stops with an error otherwise.
 
 The Gemini 2 also has an accelerometer and gyroscope, off by default. Set `enable_imu: true` in `config/gemini2.yaml` and relaunch to get raw samples (`sensor_msgs/Imu`, no orientation) on `/gemini2/gyro_accel/sample`, in `gemini2_accel_gyro_optical_frame`.
 
@@ -216,7 +274,15 @@ ps -eo pid,pcpu,comm,args --sort=-pcpu | head -30
 ros2 node list
 ```
 
-Look for `orbbec_camera`, `slam_toolbox`, `nav2_container` (all the Nav2 nodes with the default `use_composition:=true`, or the separate Nav2 processes with `false`), `battery_nodes` and `laser_scan_filter_chain`. To compare configurations, launch the same navigation stack, camera driver, laser filter, audio and battery components at the same camera rate.
+Look for these processes:
+
+- `orbbec_camera`
+- `slam_toolbox`
+- `nav2_container`: all the Nav2 nodes with `use_composition:=true`. With the default `false`, Nav2 runs as separate processes.
+- `battery_nodes`
+- `laser_scan_filter_chain`
+
+To compare configurations, launch the same navigation stack, camera driver, laser filter, audio and battery components at the same camera rate.
 
 ## Tests
 

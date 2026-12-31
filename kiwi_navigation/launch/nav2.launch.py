@@ -49,6 +49,7 @@ import math
 import os
 import tempfile
 
+from kiwi_control.service_events import public_service_events
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -63,7 +64,6 @@ from launch_ros.actions import LoadComposableNodes, Node, SetParameter
 from launch_ros.descriptions import ComposableNode, ParameterFile
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.utilities import make_namespace_absolute, prefix_namespace
-from kiwi_control.service_events import public_service_events
 import yaml
 
 

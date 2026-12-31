@@ -20,13 +20,13 @@ Launch arguments:
 import math
 import os
 
+from kiwi_control.service_events import public_service_events
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import LifecycleNode, Node
 from launch_ros.substitutions import FindPackageShare
-from kiwi_control.service_events import public_service_events
 import yaml
 
 
