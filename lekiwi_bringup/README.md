@@ -164,7 +164,7 @@ Install once per robot, as yourself (the script asks for `sudo` itself; a plain 
 lekiwi_bringup/systemd/install-services.sh              # add --cleanup to also trim the old powerlog copy, the journal and lttng-sessiond
 ```
 
-It installs the three units, tells the `amcl` entry where `lekiwi_navigation/maps` is (`LEKIWI_ROS2` is the checkout it runs from; set it too when you start the manager by hand), removes the old `@reboot` cron lines for the web router and the launch manager (they would start both a second time), restarts the services and prints their state. Run it again after you change a unit file or move the checkout. The web router script reads `ROS_DISTRO` (default `lyrical`).
+It installs the three units, tells the `amcl` entry where `lekiwi_navigation/maps` is (`LEKIWI_ROS2` is the checkout it runs from; set it too when you start the manager by hand), restarts the services and prints their state. Run it again after you change a unit file or move the checkout. The web router script reads `ROS_DISTRO` (default `lyrical`).
 
 ## Raspberry Pi 5 system settings
 

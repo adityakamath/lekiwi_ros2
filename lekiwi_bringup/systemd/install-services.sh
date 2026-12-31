@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Install all boot services of the robot: the Zenoh router, the web WebSocket router and the launch manager.
 #   lekiwi_bringup/systemd/install-services.sh [--cleanup]      run it as yourself, not with sudo: it asks for sudo itself
-# It also removes the old `@reboot` cron lines for the web router and the launch manager.
 # --cleanup also frees disk space and stops a service nobody uses: the old powerlog copy, the journal above 100 MB, lttng-sessiond.
 # Uninstall: sudo systemctl disable --now ros2-launch-manager lekiwi-web-router
 set -eo pipefail
@@ -26,11 +25,6 @@ RMW_IMPLEMENTATION=rmw_zenoh_cpp ros2 run ros2_launch_manager cli install --dry-
 sudo systemctl daemon-reload
 sudo systemctl enable zenohd lekiwi-web-router ros2-launch-manager
 sudo systemctl restart zenohd lekiwi-web-router ros2-launch-manager
-# the old cron lines would start both a second time
-if crontab -l 2>/dev/null | grep -q "^@reboot.*\(kiwi_web_router\|launch_manager\)\.sh"; then
-  crontab -l | grep -v "^@reboot.*\(kiwi_web_router\|launch_manager\)\.sh" | crontab -
-  echo "removed the old @reboot cron lines"
-fi
 if [ "$1" = --cleanup ]; then
   sudo rm -f /var/log/pi-powerlog.csv.1
   sudo journalctl --vacuum-size=100M
