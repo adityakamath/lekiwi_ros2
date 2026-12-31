@@ -7,10 +7,8 @@ set -eo pipefail
 [ "$(id -u)" -ne 0 ] || { echo "Run this without sudo; it asks for sudo itself." >&2; exit 2; }
 src=$(cd "$(dirname "$0")" && pwd)
 checkout=$(cd "$src/../.." && pwd)                       # the lekiwi_ros2 checkout, wherever it is
-if ! command -v ros2 >/dev/null; then                    # a plain ssh shell has no ROS
-  source "/opt/ros/${ROS_DISTRO:-kilted}/setup.bash"
-  source "$checkout/../../install/setup.bash"
-fi
+source "/opt/ros/${ROS_DISTRO:-kilted}/setup.bash"      # a plain ssh shell has no ROS; also make sure the workspace is on the path
+source "$checkout/../../install/setup.bash"
 sudo -v
 for u in zenohd web-router; do
   # zenohd.service already installed by hand? keep it, the units below only need its name
