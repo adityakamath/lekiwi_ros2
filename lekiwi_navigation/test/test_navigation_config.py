@@ -84,17 +84,19 @@ class TestNav2Yaml:
         ), 'the spin speed is set here and capped by the teleop limit at launch'
 
     def test_collision_polygon_has_static_points_covering_the_robot(self):
-        # Without static points the monitor cannot be configured again after a cleanup. One strip per direction, so an
-        # obstacle beside the robot cannot block a move away from it; each strip reaches the robot's edge.
+        # Without static points the monitor cannot be configured again after a cleanup. One
+        # polygon per direction, so an obstacle beside the robot cannot block a move away from it.
         poly = self.cfg['/**/collision_monitor']['ros__parameters']['FootprintApproach']
-        radius = self.cfg['/**/local_costmap']['local_costmap']['ros__parameters']['robot_radius']
+        local = self.cfg['/**/local_costmap']['local_costmap']['ros__parameters']
+        radius = local['robot_radius']
         assert poly['type'] == 'velocity_polygon'
-        assert {'forward', 'forward_left', 'left', 'backward_left', 'backward', 'backward_right', 'right',
-                'forward_right'} <= set(poly['velocity_polygons'])
+        sectors = {'forward', 'forward_left', 'left', 'backward_left',
+                   'backward', 'backward_right', 'right', 'forward_right'}
+        assert sectors <= set(poly['velocity_polygons'])
         for name in poly['velocity_polygons']:
             points = yaml.safe_load(poly[name]['points'])
             assert len(points) >= 3
-            if name != 'stopped':   # the stopped polygon is tiny on purpose: rotation in place must stay possible
+            if name != 'stopped':  # tiny on purpose: rotation in place must stay possible
                 assert max(max(abs(x), abs(y)) for x, y in points) >= radius
 
     def test_inflation_covers_the_circular_robot(self):
