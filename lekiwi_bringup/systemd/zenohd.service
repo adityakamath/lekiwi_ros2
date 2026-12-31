@@ -1,0 +1,13 @@
+[Unit]
+Description=Zenoh router (the ROS 2 graph of the robot)
+After=network.target
+
+[Service]
+Type=simple
+User=@USER@
+ExecStart=/usr/bin/zenohd
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
