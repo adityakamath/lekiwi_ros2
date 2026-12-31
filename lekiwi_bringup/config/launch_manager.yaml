@@ -1,5 +1,5 @@
 # Kiwi's configuration for ros2_launch_manager.
-# ros2 run ros2_launch_manager manager --ros-args --params-file launch_manager.yaml
+# LEKIWI_ROS2=<the lekiwi_ros2 checkout> ros2 run ros2_launch_manager manager --ros-args --params-file launch_manager.yaml
 # /**: loads in any namespace; relative names and {namespace} follow the manager's namespace.
 /**:
   ros__parameters:
@@ -15,7 +15,7 @@
       args: ["mission:=amcl", "namespace:={namespace}"]
       options: [map_name]
       map_name:
-        dirs_in: ~/ros2_ws/src/lekiwi_ros2/lekiwi_navigation/maps
+        dirs_in: ${LEKIWI_ROS2}/lekiwi_navigation/maps
         required_file: map.yaml
       ready_node: controller_manager
       stop_external: true
