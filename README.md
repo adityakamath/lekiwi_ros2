@@ -141,7 +141,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 ### Boot services
 
-To start the Zenoh routers and the launch manager at boot, run `sudo lekiwi_bringup/systemd/install-services.sh` and the launch manager installer once ([details](lekiwi_bringup/README.md#boot-services-systemd)).
+To start the Zenoh routers and the launch manager at boot, run `lekiwi_bringup/systemd/install-services.sh` once ([details](lekiwi_bringup/README.md#boot-services-systemd)).
 
 ## Installation
 
