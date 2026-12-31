@@ -119,6 +119,20 @@ flowchart TD
 
 With the default hardware profile, the EKF fuses wheel odometry and the IMU into `/odometry/filtered`. With no map, slam_toolbox builds one and publishes `map -> odom`; with a saved map, slam_toolbox (which can keep extending it) or AMCL localizes on it. Nav2 then plans and drives. Its velocity commands go through the safety path described in the [`lekiwi_control` README](../lekiwi_control/README.md#how-it-works): the twist switch, then the collision monitor.
 
+### Collision monitor
+
+The `collision_monitor` in `config/nav2/nav2.yaml` is the last stop before the base: it sits after the twist switch, so it limits both teleop and Nav2. Its one polygon, `FootprintApproach`, is a holonomic `velocity_polygon` with the `approach` action: it predicts 0.8 s ahead and slows or stops the robot before a scan point enters the polygon.
+
+The polygon depends on the direction of travel, so an obstacle beside or behind the robot cannot block a move away from it (a strafe to the left with an obstacle on the right works):
+
+| Travel direction (45° sectors) | Polygon checked |
+|---|---|
+| forward, left, backward, right | the half of the robot square that leads |
+| forward left, forward right, backward left, backward right | an L-shape: both leading halves |
+| no linear motion (below 0.03 m/s) | a tiny square (±0.03 m) at the robot centre, so the robot can turn in place in a tight space |
+
+A turn in place is therefore not checked against obstacles beside the robot; the corners of the robot square sweep about 0.24 m. The polygon keeps the name `FootprintApproach` because the R1 bypass in `lekiwi_control` toggles `FootprintApproach.enabled`. `test/test_navigation_config.py` checks the sectors and that each reaches the robot's edge.
+
 The waypoint patrol is driven by three `SetBool` services, bound to joystick buttons in `lekiwi_control`:
 
 | Service | What it does |
