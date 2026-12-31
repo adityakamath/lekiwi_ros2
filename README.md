@@ -17,10 +17,10 @@ ROS 2 software stack for the Kiwi 3-wheel omnidirectional mobile robot. It provi
 
 This repository is a work in progress and includes experimental and AI-generated content. Expect breaking changes. No warranty, express or implied — see [LICENSE](LICENSE).
 
+## Hardware configuration
+
 The supported robot is the mobile base with its tray, fixed Gemini 2 and optional
 sensor assemblies. The default hardware profile enables every assembly.
-
-## Hardware configuration
 
 Edit [`kiwi_bringup/config/hardware.yaml`](kiwi_bringup/config/hardware.yaml)
 to match the fitted hardware, then launch normally. All switches default to `true`:
