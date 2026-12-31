@@ -26,7 +26,12 @@ Spoken status announcements for Kiwi. A node watches the robot's services and Na
 ros2 launch kiwi_audio audio.launch.py
 ```
 
-`kiwi_bringup` starts this on real hardware when `respeaker: true` in [`hardware.yaml`](../kiwi_bringup/config/hardware.yaml). Set it to `false` to skip audio and remove the associated meshes. Simulation does not start audio automatically; you can launch this package separately. With the robot or simulation running, calling a service the node watches triggers its phrase, for example:
+`kiwi_bringup` starts the audio node on real hardware when `respeaker: true` in [`hardware.yaml`](../kiwi_bringup/config/hardware.yaml).
+
+- Set it to `false` to skip audio and remove the associated meshes.
+- Simulation does not start audio automatically. You can launch this package separately.
+
+With the robot or simulation running, calling a service the node watches triggers its phrase. For example:
 
 ```bash
 ros2 service call /emergency_stop std_srvs/srv/SetBool "{data: true}"
@@ -74,7 +79,14 @@ flowchart LR
     WAV -.->|"installed with the package"| CL
 ```
 
-The node listens to each service's introspection topic (`<service>/service_event`, which the launch file remaps from ROS's hidden `_service_event`) and to the Nav2 `_action/status` topics, and plays the clip for the phrase configured for that outcome. When it starts it announces the current state of the e-stop, mode, waypoint and battery services. Clips are named after a short hash of the phrase text; rendering skips clips that already exist.
+The node:
+
+- listens to each service's introspection topic (`<service>/service_event`, which the launch file remaps from ROS's hidden `_service_event`)
+- listens to the Nav2 `_action/status` topics
+- plays the clip for the phrase configured for that outcome
+- announces the current state of the e-stop, mode, waypoint and battery services when it starts
+
+Clips are named after a short hash of the phrase text. Rendering skips clips that already exist.
 
 ## Tests
 

@@ -1,6 +1,11 @@
 # Kiwi Navigation
 
-Navigation for Kiwi: sensor fusion, mapping, localization, path planning and patrol. It runs [robot_localization](https://github.com/cra-ros-pkg/robot_localization) for the odometry, [slam_toolbox](https://github.com/SteveMacenski/slam_toolbox) or AMCL for the map, and [Nav2](https://docs.nav2.org/) for planning and control, plus a service-driven waypoint patrol, a map saver and an editable [Nav2 target](#nav2-target-tracker).
+Navigation for Kiwi: sensor fusion, mapping, localization, path planning and patrol. It runs:
+
+- [robot_localization](https://github.com/cra-ros-pkg/robot_localization) for the odometry
+- [slam_toolbox](https://github.com/SteveMacenski/slam_toolbox) or AMCL for the map
+- [Nav2](https://docs.nav2.org/) for planning and control
+- a service-driven waypoint patrol, a map saver and an editable [Nav2 target](#nav2-target-tracker)
 
 ## Contents
 
@@ -59,9 +64,24 @@ ros2 launch kiwi_navigation navigation.launch.py mission:=slam map_name:=livingr
 | `config/nav2/nav2_target.yaml` | The Nav2 target's frames, publish rate, command timeout, 2× motion scales and marker |
 | `config/robot_localization/ekf*.yaml` | Which measurements the EKF fuses in each `fusion_mode` |
 
-**Speed limits.** The joystick axis scales in `kiwi_control/config/base_teleop.yaml` set the speed limits. `nav2.launch.py` reads their absolute values from the installed `kiwi_control` package and overrides the MPPI, behavior-server rotation and velocity smoother limits after loading `params_file`; this also applies to custom parameter files. `nav2.yaml` may lower the spin speed below the yaw limit with `behavior_server.max_rotational_vel` (0.4 rad/s; the launch applies the smaller of the two): a spin stops late by about its speed times 0.25 s, and at 0.8 rad/s a 90° spin overshot by 10°, at 0.4 rad/s by 3 to 5°. Keep acceleration and controller tuning in `nav2.yaml`. After changing the teleop scales, rebuild `kiwi_control` (if you use a copied install) and restart the stack. Negative scales invert axes; zero or non-finite scales and nonzero offsets are rejected. Launch through `nav2.launch.py` to apply the derived limits.
+**Speed limits.**
 
-**Update rates.** The EKF runs at 30 Hz with `predict_to_current_time: true`. The Nav2 controller (MPPI) runs at 10 Hz (`model_dt` 0.1; 20 Hz with 0.05 stalled it at about 0.01 m/s), the behavior server and waypoint follower at 20 Hz, the local costmap at 10 Hz, and `nav2_target_node` publishes at 30 Hz while the target or the robot moves, and at 5 Hz at rest.
+- The joystick axis scales in `kiwi_control/config/base_teleop.yaml` set the speed limits.
+- `nav2.launch.py` reads their absolute values from the installed `kiwi_control` package. It overrides the MPPI, behavior-server rotation and velocity smoother limits after loading `params_file`. This also applies to custom parameter files, so launch through `nav2.launch.py`.
+- `nav2.yaml` may lower the spin speed below the yaw limit with `behavior_server.max_rotational_vel` (0.4 rad/s). The launch applies the smaller of the two. A spin stops late by about its speed times 0.25 s: at 0.8 rad/s a 90° spin overshot by 10°, at 0.4 rad/s by 3 to 5°.
+- Keep acceleration and controller tuning in `nav2.yaml`.
+- After changing the teleop scales, rebuild `kiwi_control` (if you use a copied install) and restart the stack.
+- Negative scales invert axes. Zero or non-finite scales and nonzero offsets are rejected.
+
+**Update rates.**
+
+| Component | Rate |
+|---|---|
+| EKF | 30 Hz, with `predict_to_current_time: true` |
+| Nav2 controller (MPPI) | 10 Hz (`model_dt` 0.1; 20 Hz with 0.05 stalled it at about 0.01 m/s) |
+| Behavior server and waypoint follower | 20 Hz |
+| Local costmap | 10 Hz |
+| `nav2_target_node` | 30 Hz while the target or the robot moves, 5 Hz at rest |
 
 **Composition.** With `use_composition:=true` the container loads `params_file`, so the nodes have the same parameters as when run separately; `waypoint_recorder_node` and `nav2_target_node` always run as their own processes.
 
@@ -69,7 +89,13 @@ ros2 launch kiwi_navigation navigation.launch.py mission:=slam map_name:=livingr
 
 ### Maps and zones
 
-Saving a map (the `/save_map` service, bound to L5) writes over the current map. If there is no current map, it writes a new timestamped folder under `maps/`. A map folder holds the map, the SLAM pose graph, the robot's pose for localization start-up, and a `filters/` folder with placeholder masks. Use the folder name as `map_name` (rename it first if you like). No-go and speed-limited zones are the images `filters/keepout_mask.pgm` and `speed_mask.pgm`, which start as no-op placeholders; edit them in an image editor to add zones. Maps are not committed to the repository.
+Saving a map (the `/save_map` service, bound to L5):
+
+- It writes over the current map. If there is no current map, it writes a new timestamped folder under `maps/`.
+- A map folder holds the map, the SLAM pose graph, the robot's pose for localization start-up, and a `filters/` folder with placeholder masks.
+- Use the folder name as `map_name`. Rename it first if you like.
+- No-go and speed-limited zones are the images `filters/keepout_mask.pgm` and `speed_mask.pgm`. They start as no-op placeholders. Edit them in an image editor to add zones.
+- Maps are not committed to the repository.
 
 When `/save_map` writes over a map, the old files move to `<map>/previous/<timestamp>/`. To start another map, clear the current one and save.
 
@@ -113,7 +139,11 @@ flowchart TD
     NA --> AMCL["map_server + AMCL<br/>static map, no extension, no map_saver_node"]
 ```
 
-With the default hardware profile, the EKF fuses wheel odometry and the IMU into `/odometry/filtered`. With no map, slam_toolbox builds one and publishes `map -> odom`; with a saved map, slam_toolbox (which can keep extending it) or AMCL localizes on it. Nav2 then plans and drives. Its velocity commands go through the safety path described in the [`kiwi_control` README](../kiwi_control/README.md#how-it-works): the twist switch, then the collision monitor.
+With the default hardware profile:
+
+- The EKF fuses wheel odometry and the IMU into `/odometry/filtered`.
+- With no map, slam_toolbox builds one and publishes `map -> odom`. With a saved map, slam_toolbox (which can keep extending it) or AMCL localizes on it.
+- Nav2 then plans and drives. Its velocity commands go through the safety path described in the [`kiwi_control` README](../kiwi_control/README.md#how-it-works): the twist switch, then the collision monitor.
 
 ### Collision monitor
 
@@ -147,11 +177,21 @@ stateDiagram-v2
     WaitingToResume --> Stopped: /waypoint_follow false, or /reset_waypoints
 ```
 
-A list with one waypoint is driven to once, not looped. Stopping keeps the waypoints and the position, so the next start continues at the same waypoint; `/reset_waypoints` forgets both. A goal sent from RViz or Foxglove during a patrol is treated as a detour, and the patrol resumes afterwards. A waypoint that fails repeatedly is dropped. With `diagnostics:=true`, the patrol's progress is published on `/diagnostics`.
+- A list with one waypoint is driven to once, not looped.
+- Stopping keeps the waypoints and the position, so the next start continues at the same waypoint. `/reset_waypoints` forgets both.
+- A goal sent from RViz or Foxglove during a patrol is treated as a detour. The patrol resumes afterwards.
+- A waypoint that fails repeatedly is dropped.
+- With `diagnostics:=true`, the patrol's progress is published on `/diagnostics`.
 
 ## Display-only 3D maps
 
-`depth_costmap` and `ceiling_costmap` (launch arguments of `kiwi.launch.py`, both `false` by default, so pass `depth_costmap:=true` / `ceiling_costmap:=true`) start them from `navigation.launch.py` (its `costmaps` argument): one `octomap_server` per map, building a 3D occupancy map (OctoMap) in `odom` from a point cloud. Nav2's planner, controller and collision monitor read neither: they use the LiDAR scan and the EKF only (`test_sensor_costmaps.py` checks this). Settings are in `config/nav2/sensor_octomaps.yaml`. Each map publishes, under its namespace (`/depth_costmap`, `/ceiling_costmap`):
+`depth_costmap` and `ceiling_costmap` are launch arguments of `kiwi.launch.py`. Both are `false` by default, so pass `depth_costmap:=true` or `ceiling_costmap:=true`.
+
+- They start from `navigation.launch.py` (its `costmaps` argument): one `octomap_server` per map, building a 3D occupancy map (OctoMap) in `odom` from a point cloud.
+- Nav2's planner, controller and collision monitor read neither. They use the LiDAR scan and the EKF only (`test_sensor_costmaps.py` checks this).
+- Settings are in `config/nav2/sensor_octomaps.yaml`.
+
+Each map publishes, under its namespace (`/depth_costmap`, `/ceiling_costmap`):
 
 | Topic | Type | Use |
 |---|---|---|
@@ -163,13 +203,21 @@ A list with one waypoint is driven to once, not looped. Stopping keeps the waypo
 - **depth_costmap** is built from `gemini2/depth_registered/points` out to 2 m at 5 cm voxels (about a fifth of one Pi core). Started when `depth_costmap:=true` and `pointcloud:=true` with the camera.
 - **ceiling_costmap** is built from `tof/pointcloud` (the VL53L5CX, up to 4 m) at 10 cm voxels. Started when `ceiling_costmap:=true` and the ToF is enabled (`vl53l5cx: true`, the default); its subscription keeps the sensor ranging.
 
-**Moving the ToF imager.** Points are placed through TF, so only the sensor's mount changes: edit `tof_base_offset_x/y/z` and `tof_offset_rx/ry/rz` (roll, pitch, yaw; pitch `-pi/2` faces forward) in `kiwi_description/urdf/base.common.xacro`. The cloud's frame is `tof_frame` with +z along the boresight; if the pixel axes then appear mirrored, adjust `tof_frame_offset_rz`. The map is 3D, so no height band needs changing; a forward-facing sensor simply builds a map of what is ahead.
+**Moving the ToF imager.** Points are placed through TF, so only the sensor's mount changes.
+
+- Edit `tof_base_offset_x/y/z` and `tof_offset_rx/ry/rz` (roll, pitch, yaw; pitch `-pi/2` faces forward) in `kiwi_description/urdf/base.common.xacro`.
+- The cloud's frame is `tof_frame` with +z along the boresight. If the pixel axes then appear mirrored, adjust `tof_frame_offset_rz`.
+- The map is 3D, so no height band needs changing. A forward-facing sensor simply builds a map of what is ahead.
 
 The maps start with `navigation.launch.py`, so a robot without a LiDAR (EKF only) does not get them. The `octomap_server` package is released for Jazzy, Kilted and Lyrical.
 
 ## Nav2 target tracker
 
-`nav2_target_node` shows and edits a planar target, and sends it to Nav2 as a goal. It starts with `nav2.launch.py` (so with normal navigation and robot bringup), inherits `use_sim_time` and the log level, and is configured in `config/nav2/nav2_target.yaml`. To see it, display `nav2_target_marker` as a Marker in Foxglove/RViz and enable TF axes for `nav2_target`.
+`nav2_target_node` shows and edits a planar target, and sends it to Nav2 as a goal.
+
+- It starts with `nav2.launch.py` (so with normal navigation and robot bringup). It inherits `use_sim_time` and the log level.
+- It is configured in `config/nav2/nav2_target.yaml`.
+- To see it, display `nav2_target_marker` as a Marker in Foxglove or RViz, and enable TF axes for `nav2_target`.
 
 The node's status follows the drive mode:
 
@@ -189,9 +237,17 @@ stateDiagram-v2
 
 **Teleop mode.** The target is attached to the robot (`base_footprint -> nav2_target`, identity) and no map TF is needed.
 
-**Nav2 mode.** On the switch to Nav2 the node converts the target to a map pose once and publishes `map -> nav2_target`. It then edits the target from `/cmd_vel_teleop`: X/Y are translation relative to the target's heading and angular Z rotates it, at up to 2× the base teleop limits (0.4 m/s in X/Y, 1.6 rad/s in yaw). Commands expire after `command_timeout`, and a mode change clears held input. Returning to teleop reattaches the target without changing navigation.
+**Nav2 mode.**
 
-While the emergency stop is on (the latched `emergency_stop_active` topic), `/nav2_send_goal` and a goal on `nav2_target_goal_input` are refused with `success: false`. The node follows the mode from `/twist_switch/_service_event`. Until it has seen a successful mode change it shows the target but does not edit (`waiting_for_mode`); it does not call the switch service. If the map TF is missing at the switch, it waits (`waiting_for_map_transform`).
+- On the switch to Nav2, the node converts the target to a map pose once and publishes `map -> nav2_target`.
+- It then edits the target from `/cmd_vel_teleop`: X/Y are translation relative to the target's heading, and angular Z rotates it. The limits are 2× the base teleop limits (0.4 m/s in X/Y, 1.6 rad/s in yaw).
+- Commands expire after `command_timeout`. A mode change clears held input.
+- Returning to teleop reattaches the target without changing navigation.
+
+- While the emergency stop is on (the latched `emergency_stop_active` topic), `/nav2_send_goal` and a goal on `nav2_target_goal_input` are refused with `success: false`.
+- The node follows the mode from `/twist_switch/_service_event`.
+- Until it has seen a successful mode change, it shows the target but does not edit (`waiting_for_mode`). It does not call the switch service.
+- If the map TF is missing at the switch, it waits (`waiting_for_map_transform`).
 
 **Topics.**
 

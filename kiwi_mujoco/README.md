@@ -90,7 +90,11 @@ python3 -m kiwi_mujoco.benchmark_mujoco --output motion.json
 ros2 launch kiwi_bringup kiwi.launch.py sim:=true                        # base with Gemini 2
 ```
 
-The camera assembly is built from the base URDF. Generated MJCF assets keep the existing relative filesystem paths. Gemini simulation uses `/gemini2/*`. The Gemini profile follows [Orbbec's specifications](https://www.orbbec.com/products/stereo-vision-camera/gemini-2/), [datasheet](https://www.orbbec.com/wp-content/uploads/2023/04/ORBBEC_Datasheet_Gemini-2.pdf), and the [ROS SDK launch configuration](https://github.com/orbbec/OrbbecSDK_ROS2/blob/v2-main/orbbec_camera/launch/gemini2.launch.py):
+- The camera assembly is built from the base URDF.
+- Generated MJCF assets keep the existing relative filesystem paths.
+- Gemini simulation uses `/gemini2/*`.
+
+The Gemini profile follows [Orbbec's specifications](https://www.orbbec.com/products/stereo-vision-camera/gemini-2/), the [datasheet](https://www.orbbec.com/wp-content/uploads/2023/04/ORBBEC_Datasheet_Gemini-2.pdf) and the [ROS SDK launch configuration](https://github.com/orbbec/OrbbecSDK_ROS2/blob/v2-main/orbbec_camera/launch/gemini2.launch.py):
 
 - RGB: 640×360, nominal 55° vertical / approximately 86° horizontal field of view, upright at the home pose. Rendering runs at 5 Hz, configured in the camera plugin YAML.
 - Registered depth: ideal depth rendered into the RGB view, with the same intrinsics and `gemini2_color_optical_frame`. `/gemini2/depth/image_raw` is `16UC1` in millimeters; invalid values and depths outside 0.15–10 m are zero. Both color and depth camera-info topics are published.
@@ -100,7 +104,11 @@ An explicit `--model` or `mujoco_model` selects an existing model and must match
 
 ## ToF imager
 
-The VL53L5CX is simulated in the ROS simulation only, with the same plugin as the LiDAR: `build_mujoco_models --lidar plugin` (what the launch uses) adds a second `mujoco.plugin.lidar` instance, `tof`, on a site in `tof_frame`. It casts 8×8 rays, one per zone centre, over the sensor's 45° square field of view, to 4 m at 15 Hz (`tof:` in `config/mujoco.yaml`). The standalone tools (`--lidar rangefinder`) have no ToF, because 64 more rangefinders would be cast on every physics step.
+The VL53L5CX is simulated in the ROS simulation only, with the same plugin as the LiDAR:
+
+- `build_mujoco_models --lidar plugin` (what the launch uses) adds a second `mujoco.plugin.lidar` instance, `tof`, on a site in `tof_frame`.
+- It casts 8×8 rays, one per zone centre, over the sensor's 45° square field of view, to 4 m at 15 Hz (`tof:` in `config/mujoco.yaml`).
+- The standalone tools (`--lidar rangefinder`) have no ToF, because 64 more rangefinders would be cast on every physics step.
 
 - **Axes.** The plugin publishes `/tof/pointcloud_raw` in the site's axes (x along the rays' centre, no transform), so `tof_pointcloud` maps them onto `tof_frame` (+z along the boresight) and republishes `/tof/pointcloud`, as the real driver does. The frame's yaw comes from the URDF (`tof_frame_offset_rz`), so the model and the real sensor agree.
 - **Ray origin.** The plugin excludes no body, and the sensor sits inside the chassis collision cylinder's volume, which every ray would hit from inside. The ray origin is `site_height` (11 mm) above `tof_frame`, over the cylinder's top, and the node adds that offset back to the points.

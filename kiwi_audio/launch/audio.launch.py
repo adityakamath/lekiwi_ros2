@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Launch the Kiwi audio indicator node."""
 
+from kiwi_control.service_events import public_service_events
 from launch import LaunchDescription
 from launch_ros.actions import Node
-from kiwi_control.service_events import public_service_events
 
 
 def generate_launch_description():

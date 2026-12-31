@@ -71,13 +71,26 @@ base_footprint
 
 The split base components have fixed joints to `base_link`, with their CAD coordinates and the same mesh rotation as `kiwi_base.stl`. The Gemini 2 mount is lowered by 7 mm to seat its underside on the base upper plate (`gemini2_mount_base_offset_z`). Their mass remains part of the existing lumped base inertia.
 
-`shelf_tray.stl` (charcoal) and `shelf_spacers_35mm.stl` (light grey) are separate fixed links, `tray_link` and `shelf_spacers_link`. `speaker_assembly.stl` combines the speaker and mount, and `respeaker_board_assembly.stl` combines the control board and its mounting parts. These meshes retain their CAD positions and base rotation. The board assembly is reduced to 150,000 faces and shared with MuJoCo.
+- `shelf_tray.stl` (charcoal) and `shelf_spacers_35mm.stl` (light grey) are separate fixed links: `tray_link` and `shelf_spacers_link`.
+- `speaker_assembly.stl` combines the speaker and mount.
+- `respeaker_board_assembly.stl` combines the control board and its mounting parts. It is reduced to 150,000 faces and shared with MuJoCo.
+- These meshes keep their CAD positions and base rotation.
 
 ## ToF imager
 
-The SparkFun VL53L5CX sits on the holder pad on the rear plate (base mesh coordinates: centre x = −40 mm, y = +70 mm, pad top z = 95.5 mm), facing up. `sparkfun_vl53l5cx.stl` has its origin at a board corner, so `tof_base_offset_x/y/z` are the pad centre shifted by 12.7 mm in x and y, and `tof_offset_rz = π` turns the board so its 7-pad header faces +y and the Qwiic connectors lie on ±x, as in the CAD.
+The SparkFun VL53L5CX sits on the holder pad on the rear plate, facing up.
 
-`tof_frame` is the chip's top-face centre (`tof_frame_offset_x/y/z`) and the frame `tof_imager_ros` publishes its point cloud in. Its +z is the boresight, so ranges point up. `tof_frame_offset_rz = π/2` turns the cloud onto the robot: with it, +x is the robot's right and +y forward, so a sheet moved from back to front moves the points the same way. The driver's pixel order is fixed by the sensor, so this yaw is the one value to re-measure if the sensor is remounted rotated. A frame cannot mirror, and the driver already produces a right-handed cloud. After changing an offset, regenerate `base.urdf` and the MuJoCo models (see below).
+- The pad, in base mesh coordinates: centre x = −40 mm, y = +70 mm, pad top z = 95.5 mm.
+- `sparkfun_vl53l5cx.stl` has its origin at a board corner. So `tof_base_offset_x/y/z` are the pad centre shifted by 12.7 mm in x and y.
+- `tof_offset_rz = π` turns the board so its 7-pad header faces +y and the Qwiic connectors lie on ±x, as in the CAD.
+
+`tof_frame` is the chip's top-face centre (`tof_frame_offset_x/y/z`). It is the frame `tof_imager_ros` publishes its point cloud in.
+
+- Its +z is the boresight, so ranges point up.
+- `tof_frame_offset_rz = π/2` turns the cloud onto the robot: +x is the robot's right and +y is forward. A sheet moved from back to front moves the points the same way.
+- The driver's pixel order is fixed by the sensor. This yaw is the one value to re-measure if the sensor is remounted rotated.
+- A frame cannot mirror, and the driver already produces a right-handed cloud.
+- After changing an offset, regenerate `base.urdf` and the MuJoCo models (see below).
 
 ## Regenerating the pre-built URDF
 
