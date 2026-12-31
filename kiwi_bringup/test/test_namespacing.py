@@ -13,12 +13,12 @@ import re
 import tempfile
 
 from ament_index_python.packages import PackageNotFoundError
+from kiwi_control.service_events import EVENT_SERVICES, public_service_events
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, GroupAction
 from launch_ros.actions import Node, PushRosNamespace
 from launch_ros.utilities import evaluate_parameters
 from launch_snapshot import snapshot
-from kiwi_control.service_events import EVENT_SERVICES, public_service_events
 import pytest
 import yaml
 

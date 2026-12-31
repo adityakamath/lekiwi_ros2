@@ -58,7 +58,14 @@ and streaming to be enabled. Motor/IMU hardware diagnostics run only on real har
 
 **`urdf_config.yaml`** sets the serial port, wheel IDs (7/8/9), mock mode and
 servo profile. Its `internal_control_period` is 10; direct Xacro has a default of 20.
-`sts_serial_port` and `use_mock` can override the file at launch. `proportional_acc_max` is the wheel servos' acceleration, and also their deceleration: at 25 the base took 0.9 s and coasted 11 cm to stop from 0.2 m/s (a deceleration of 0.2 m/s²), and a 90° spin overshot by 17°; at 100 (about 0.8 m/s²) it coasts 4 cm and the spin overshoots by 10° at 0.8 rad/s.
+`sts_serial_port` and `use_mock` can override the file at launch.
+
+`proportional_acc_max` is the wheel servos' acceleration, and also their deceleration:
+
+| Value | Stop from 0.2 m/s | 90° spin |
+|---|---|---|
+| 25 | takes 0.9 s and coasts 11 cm (a deceleration of 0.2 m/s²) | overshoots by 17° |
+| 100 (about 0.8 m/s²) | coasts 4 cm | overshoots by 10° at 0.8 rad/s |
 
 **`base_teleop.yaml`** maps `/joy` to drive commands and services. Its axis-scale
 magnitudes supply the base speed limits to Nav2 and standalone simulation.
@@ -88,12 +95,20 @@ Button **8 (right joystick press)** calls `/nav2_send_goal` (`std_srvs/srv/SetBo
 
 ## How it works
 
-Velocity commands take one path: `joy_teleop` publishes on `/cmd_vel_teleop`, Nav2 on `/cmd_vel_smoothed`, and `twist_switch_node` forwards whichever is selected to `/cmd_vel_presafety`. Nav2's collision monitor sits after it and forwards to the controller, for teleop and autonomous goals. Control-only runs still need the separately launched collision monitor. The support nodes run together in one process:
+Velocity commands take one path:
+
+- `joy_teleop` publishes on `/cmd_vel_teleop`.
+- Nav2 publishes on `/cmd_vel_smoothed`.
+- `twist_switch_node` forwards whichever is selected to `/cmd_vel_presafety`.
+- Nav2's collision monitor sits after it and forwards to the controller. It covers teleop and autonomous goals.
+- Control-only runs still need the separately launched collision monitor.
+
+The support nodes run together in one process:
 
 | Node | What it does |
 |------|--------------|
-| `twist_switch_node` | Selects between teleop and Nav2 commands through the `/twist_switch` service, and drops commands containing NaN or infinity. While the emergency stop is on (the latched `emergency_stop_active` topic, parameter `estop_status_topic`; empty switches the check off) it refuses a switch (`success: false`) and forwards nothing, so no command waits for the release |
-| `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch`, `/waypoint_follow` and `/localization` flip on each press, and stay in sync when the services are called from elsewhere. A toggle with `publish_status_topic` also publishes its state as a latched `Bool`; `toggles.yaml` sets `emergency_stop_active` for the e-stop. Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/service_event` replays it); `send_initial_state: false` skips this where a call has an effect, as for `/localization`. A slow target does not hold up the other toggles |
+| `twist_switch_node` | Selects between teleop and Nav2 commands through the `/twist_switch` service, and drops commands containing NaN or infinity.<br>While the emergency stop is on (the latched `emergency_stop_active` topic, parameter `estop_status_topic`; empty switches the check off), it refuses a switch (`success: false`) and forwards nothing, so no command waits for the release |
+| `bool_toggle_node` | Turns a joystick button press into a toggle: `/emergency_stop`, `/twist_switch`, `/waypoint_follow` and `/localization` flip on each press, and stay in sync when the services are called from elsewhere.<br>A toggle with `publish_status_topic` also publishes its state as a latched `Bool` (`toggles.yaml` sets `emergency_stop_active` for the e-stop).<br>Once a target service is up and has not been called, it sends its `initial_state` once, so the state is readable at start-up (`<service>/service_event` replays it). `send_initial_state: false` skips this where a call has an effect, as for `/localization`.<br>A slow target does not hold up the other toggles |
 | `collision_toggle_node` | While the R1 button is held, disables the collision monitor's predictive stop; releasing it re-enables it |
 
 What the joystick buttons call. Four of them go through `bool_toggle_node`; the others call the target service directly; R1 only acts while held:
@@ -118,7 +133,12 @@ flowchart LR
     CT -->|"FootprintApproach.enabled = false<br/>back to true on release"| CMON["collision_monitor"]
 ```
 
-Service events are visible. ROS publishes the calls and results of a service on the hidden topic `<service>/_service_event`, which clients such as the Foxglove bridge skip unless started with `include_hidden:=true`. The launch files remap every event topic of the stack (`/emergency_stop`, `/twist_switch`, `/waypoint_follow`, `/record_waypoint`, `/reset_waypoints`, `/save_map`, `/nav2_send_goal` and the battery services) to `<service>/service_event`, on the nodes that publish them and on those that read them. The rule is relative, so it follows the robot's namespace. The names are in `kiwi_control/service_events.py`. A node you start by hand needs `-r <service>/_service_event:=<service>/service_event`.
+Service events are visible:
+
+- ROS publishes the calls and results of a service on the hidden topic `<service>/_service_event`. Clients such as the Foxglove bridge skip it unless started with `include_hidden:=true`.
+- The launch files remap every event topic of the stack to `<service>/service_event`, on the nodes that publish them and on those that read them. The services are `/emergency_stop`, `/twist_switch`, `/waypoint_follow`, `/record_waypoint`, `/reset_waypoints`, `/save_map`, `/nav2_send_goal` and the battery services.
+- The rule is relative, so it follows the robot's namespace. The names are in `kiwi_control/service_events.py`.
+- A node you start by hand needs `-r <service>/_service_event:=<service>/service_event`.
 
 In `mujoco` mode the launch file uses `mujoco_ros2_control`'s own control node, which runs the simulation in the same process, generates the model with `kiwi_mujoco` and adds the simulated LiDAR filter, the ToF cloud rotation, the camera helpers and the ground-truth pose. See the [`kiwi_mujoco` README](../kiwi_mujoco/README.md).
 

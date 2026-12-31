@@ -7,7 +7,13 @@
 ROS 2 software stack for the Kiwi 3-wheel omnidirectional mobile robot. It provides holonomic drive with odometry, joystick teleoperation, SLAM and Nav2 navigation, motor diagnostics, battery monitoring, spoken status announcements and a MuJoCo simulation.
 
 > [!NOTE]
-> **The `main` branch supports ROS 2 Lyrical only.** For other distributions, use the [`kilted`](https://github.com/adityakamath/lekiwi_ros2/tree/kilted) or [`jazzy`](https://github.com/adityakamath/lekiwi_ros2/tree/jazzy) branch: `git clone -b kilted https://github.com/adityakamath/lekiwi_ros2.git` (or `-b jazzy`), then follow that branch's README.
+> **The `main` branch supports ROS 2 Lyrical only.** For other distributions, use the [`kilted`](https://github.com/adityakamath/lekiwi_ros2/tree/kilted) or [`jazzy`](https://github.com/adityakamath/lekiwi_ros2/tree/jazzy) branch:
+>
+> ```bash
+> git clone -b kilted https://github.com/adityakamath/lekiwi_ros2.git   # or: -b jazzy
+> ```
+>
+> Then follow that branch's README.
 
 <img width="1008" height="629" alt="Screenshot 2026-11-24 at 02 19 50" src="https://github.com/user-attachments/assets/4ddb07ce-d0cd-4c84-a147-4717f0dbadfc" />
 
@@ -102,9 +108,9 @@ flowchart LR
 | Term | Meaning |
 |------|---------|
 | Twist switch | `twist_switch_node` picks the velocity source: joystick (teleop, the start-up state) or Nav2; the **X** button toggles it |
-| Collision monitor | Nav2's `collision_monitor`, placed after the switch: it limits both teleop and Nav2 commands; the polygon depends on the direction of travel (see [kiwi_navigation](kiwi_navigation/README.md#collision-monitor)); hold **R1** to disable its predictive stop |
+| Collision monitor | Nav2's `collision_monitor`, placed after the switch.<br>It limits both teleop and Nav2 commands.<br>The polygon depends on the direction of travel (see [kiwi_navigation](kiwi_navigation/README.md#collision-monitor)).<br>Hold **R1** to disable its predictive stop |
 | Deadman | Hold **L1** for joystick drive commands to be sent |
-| `mission` | Navigation mode: `map` (build a map), `slam` or `amcl` (localize on a saved map, `map_name`). With `map` or `slam`, R5 switches between mapping and localization at run time |
+| `mission` | Navigation mode: `map` (build a map), `slam` or `amcl` (localize on a saved map, `map_name`).<br>With `map` or `slam`, R5 switches between mapping and localization at run time |
 | `fusion_mode` | Which sensors the EKF fuses: `base` (wheel odometry and IMU), `imu` or `odom` |
 | Tray | Removable shelf and spacers |
 
@@ -127,9 +133,9 @@ The hardware drivers and simulation plugins are submodules under `modules/`.
 | [`bno055_hardware_interface`](https://github.com/adityakamath/bno055_hardware_interface) | `ros2_control` interface for the BNO055 IMU |
 | [`ldlidar_ros2`](https://github.com/adityakamath/ldlidar_ros2) | LD06 LiDAR driver with bug fixes |
 | [`ina260_battery_monitor`](https://github.com/adityakamath/ina260_battery_monitor) | INA260 battery monitor, with threshold events |
-| [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) | VL53L5CX ToF imager driver (a lifecycle node; its `vl53l5cx_python` library is a nested submodule, to be installed with pip; needs I2C, see its README) |
+| [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) | VL53L5CX ToF imager driver, a lifecycle node.<br>Its `vl53l5cx_python` library is a nested submodule, installed with pip. It needs I2C, see its README |
 | [`mujoco_ros2_plugins`](https://github.com/adityakamath/mujoco_ros2_plugins) | `mujoco_ros2_control` plugins: the simulated `/emergency_stop` service (`sim:=true` only) |
-| [`OrbbecSDK_ROS2`](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/lyrical) | Orbbec's ROS 2 driver for the Gemini 2 (needed only for the real camera; the `lyrical` branch of a fork of [the upstream driver](https://github.com/orbbec/OrbbecSDK_ROS2), see [`kiwi_bringup`](kiwi_bringup/README.md#gemini-2-driver-real-robot-only)) |
+| [`OrbbecSDK_ROS2`](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/lyrical) | Orbbec's ROS 2 driver for the Gemini 2. Needed only for the real camera.<br>It is the `lyrical` branch of a fork of [the upstream driver](https://github.com/orbbec/OrbbecSDK_ROS2). See [`kiwi_bringup`](kiwi_bringup/README.md#gemini-2-driver-real-robot-only) |
 
 ## Hardware
 
@@ -181,7 +187,13 @@ source install/setup.bash
   - Fix: delete the directory the error names (`build/<pkg>/ament_cmake_python/<pkg>/<pkg>`) and build again.
 - **ToF imager (real robot):**
   - Enable I2C on the Raspberry Pi.
-  - Install the sensor library into the system Python that ROS uses, for example `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python`. Details are in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use).
+  - Install the sensor library into the system Python that ROS uses, for example:
+
+    ```bash
+    pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python
+    ```
+
+    Details are in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use).
   - Without it, the ToF node exits at start with `No module named 'vl53l5cx'`. Set `vl53l5cx: false` in `hardware.yaml` to skip it.
   - Not needed for `sim:=true`.
 - **Real camera:** build the Orbbec Gemini 2 driver, see [`kiwi_bringup`](kiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` first, as described there.
@@ -227,7 +239,7 @@ The most common arguments for `kiwi.launch.py` (`--show-arguments` lists them al
 | `mission` | `""` | Navigation mode: `map` (SLAM mapping), `slam` or `amcl` (localization, needs `map_name`). Empty maps from scratch, or uses AMCL if `map_name` is set |
 | `map_name` | `""` | Map to load, e.g. `livingroom1` |
 | `wp_loops` | `0` | Waypoint patrol passes per start: `0` loops forever, `N>0` runs `N` passes |
-| `use_composition` | `false` | Load the Nav2 nodes into one container (`nav2_container`) instead of one process each (`false` runs them separately); same node names, parameters and remappings. Off by default on Lyrical: with Nav2 1.5.3 the container hangs on shutdown |
+| `use_composition` | `false` | Load the Nav2 nodes into one container (`nav2_container`) instead of one process each. Same node names, parameters and remappings.<br>Off by default on Lyrical: with Nav2 1.5.3 the container hangs on shutdown |
 | `fusion_mode` | `base` | Wheel odometry plus IMU; runtime debugging alternatives: `imu`, `odom` |
 | `sim` | `false` | Run in MuJoCo instead of on hardware |
 | `mujoco_scene` | `flat` | `sim` only: `flat`, `arena`, `home` (furnished apartment with pushable props), `maze`, `none` or a scene file |
@@ -246,7 +258,9 @@ Camera arguments:
 
 - `enable_camera:=false` skips the real or simulated camera.
 - `pointcloud:=true` adds a colored point cloud (off by default).
-- `depth_costmap:=true` and `ceiling_costmap:=true` add display-only 3D octomaps from the depth cloud (needs `pointcloud:=true`) and the ToF imager. Both are off by default, and Nav2 does not use them (see [`kiwi_navigation`](kiwi_navigation/README.md#display-only-3d-maps)).
+- `depth_costmap:=true` and `ceiling_costmap:=true` add display-only 3D octomaps. The first uses the depth cloud (needs `pointcloud:=true`), the second the ToF imager.
+  - Both are off by default.
+  - Nav2 does not use them (see [`kiwi_navigation`](kiwi_navigation/README.md#display-only-3d-maps)).
 - Real camera rates are set in `kiwi_bringup/config/gemini2.yaml`: color 10 FPS, depth 5 FPS, camera IMU off. Simulation renders at 5 Hz. See [`kiwi_bringup`](kiwi_bringup/README.md#camera).
 
 ### Running with a namespace
@@ -292,11 +306,24 @@ Teleoperation uses a **Steam Deck** as a generic joystick (not through Steam Inp
 
 `kiwi_audio` announces these (unless `respeaker: false` in `hardware.yaml`).
 
-`joy_teleop` reads `/joy`. Start `joy_node` on this machine with `joy:=true`, or run `ros2 run joy joy_node` on the machine the joystick is plugged into (same `ROS_DOMAIN_ID`). For another gamepad, run `ros2 topic echo /joy`, note which axis or button each control changes, and edit the numbers in [`base_teleop.yaml`](kiwi_control/config/base_teleop.yaml).
+`joy_teleop` reads `/joy`. To provide it:
+
+- Start `joy_node` on this machine with `joy:=true`.
+- Or run `ros2 run joy joy_node` on the machine the joystick is plugged into (same `ROS_DOMAIN_ID`).
+
+For another gamepad:
+
+1. Run `ros2 topic echo /joy`.
+2. Note which axis or button each control changes.
+3. Edit the numbers in [`base_teleop.yaml`](kiwi_control/config/base_teleop.yaml).
 
 ## Simulation
 
-`sim:=true` runs the same launch files against MuJoCo instead of the hardware, headless by default. [`kiwi_mujoco`](kiwi_mujoco/README.md) generates the model from the URDF; it covers the wheels, IMU, LiDAR, ToF imager, emergency stop and the Gemini 2. The battery monitor and audio are not simulated.
+`sim:=true` runs the same launch files against MuJoCo instead of the hardware, headless by default.
+
+- [`kiwi_mujoco`](kiwi_mujoco/README.md) generates the model from the URDF.
+- It covers the wheels, IMU, LiDAR, ToF imager, emergency stop and the Gemini 2.
+- The battery monitor and audio are not simulated.
 
 ## Development
 
