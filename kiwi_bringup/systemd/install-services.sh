@@ -2,7 +2,7 @@
 # Install all boot services of the robot: the Zenoh router, the web WebSocket router and the launch manager.
 #   kiwi_bringup/systemd/install-services.sh [--cleanup]      run it as yourself, not with sudo: it asks for sudo itself
 # --cleanup also frees disk space and stops a service nobody uses: the old powerlog copy, the journal above 100 MB, lttng-sessiond.
-# Uninstall: sudo systemctl disable --now ros2-launch-manager kiwi-web-router
+# Uninstall: sudo systemctl disable --now ros2-launch-manager web-router
 set -eo pipefail
 [ "$(id -u)" -ne 0 ] || { echo "Run this without sudo; it asks for sudo itself." >&2; exit 2; }
 src=$(cd "$(dirname "$0")" && pwd)
@@ -12,7 +12,7 @@ if ! command -v ros2 >/dev/null; then                    # a plain ssh shell has
   source "$checkout/../../install/setup.bash"
 fi
 sudo -v
-for u in zenohd kiwi-web-router; do
+for u in zenohd web-router; do
   # zenohd.service already installed by hand? keep it, the units below only need its name
   [ "$u" = zenohd ] && [ -e /etc/systemd/system/zenohd.service ] && continue
   sed -e "s|@USER@|$USER|g" -e "s|@SRC@|$src|g" "$src/$u.service" | sudo tee "/etc/systemd/system/$u.service" >/dev/null
@@ -23,12 +23,12 @@ RMW_IMPLEMENTATION=rmw_zenoh_cpp ros2 run ros2_launch_manager cli install --dry-
   --config "$checkout/kiwi_bringup/config/launch_manager.yaml" --env ROS_LOG_DIR=/dev/shm/ros_log --env LEKIWI_ROS2="$checkout" \
   | sudo tee /etc/systemd/system/ros2-launch-manager.service >/dev/null
 sudo systemctl daemon-reload
-sudo systemctl enable zenohd kiwi-web-router ros2-launch-manager
-sudo systemctl restart zenohd kiwi-web-router ros2-launch-manager
+sudo systemctl enable zenohd web-router ros2-launch-manager
+sudo systemctl restart zenohd web-router ros2-launch-manager
 if [ "$1" = --cleanup ]; then
   sudo rm -f /var/log/pi-powerlog.csv.1
   sudo journalctl --vacuum-size=100M
   sudo systemctl disable --now lttng-sessiond || true
 fi
 sleep 5
-systemctl status zenohd kiwi-web-router ros2-launch-manager --no-pager | grep -E "^●|Active:"
+systemctl status zenohd web-router ros2-launch-manager --no-pager | grep -E "^●|Active:"
