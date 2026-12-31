@@ -38,6 +38,7 @@ install(DIRECTORY
   launch
   config
   udev
+  systemd
   DESTINATION share/${PROJECT_NAME}/
 )
 

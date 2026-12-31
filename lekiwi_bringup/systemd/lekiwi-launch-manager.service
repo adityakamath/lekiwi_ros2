@@ -1,0 +1,17 @@
+[Unit]
+Description=ros2_launch_manager: starts and stops the robot stack (no authentication)
+After=zenohd.service
+Wants=zenohd.service
+
+[Service]
+Type=simple
+User=@USER@
+ExecStart=/bin/bash @SRC@/systemd/launch_manager.sh
+# the stack runs as children of the manager; stop them all with it
+KillMode=control-group
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
