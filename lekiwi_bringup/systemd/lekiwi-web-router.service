@@ -6,7 +6,7 @@ Wants=zenohd.service
 [Service]
 Type=simple
 User=@USER@
-ExecStart=/bin/bash @SRC@/systemd/web_router.sh
+ExecStart=/bin/bash @SRC@/web_router.sh
 Restart=always
 RestartSec=10
 
