@@ -1,10 +1,10 @@
-# LeKiwi ROS 2
+# Kiwi ROS 2
 
 [![ROS 2](https://img.shields.io/badge/ROS_2-Kilted-blue?logo=ros)](https://docs.ros.org)
 [![CI](https://github.com/adityakamath/lekiwi_ros2/actions/workflows/ci.yml/badge.svg)](https://github.com/adityakamath/lekiwi_ros2/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-ROS 2 software stack for the LeKiwi 3-wheel omnidirectional mobile robot. It provides holonomic drive with odometry, joystick teleoperation, SLAM and Nav2 navigation, motor diagnostics, battery monitoring, spoken status announcements and a MuJoCo simulation.
+ROS 2 software stack for the Kiwi 3-wheel omnidirectional mobile robot. It provides holonomic drive with odometry, joystick teleoperation, SLAM and Nav2 navigation, motor diagnostics, battery monitoring, spoken status announcements and a MuJoCo simulation.
 
 <img width="1008" height="629" alt="Screenshot 2026-11-24 at 02 19 50" src="https://github.com/user-attachments/assets/4ddb07ce-d0cd-4c84-a147-4717f0dbadfc" />
 
@@ -19,7 +19,7 @@ sensor assemblies. The default hardware profile enables every assembly.
 
 ## Hardware configuration
 
-Edit [`lekiwi_bringup/config/hardware.yaml`](lekiwi_bringup/config/hardware.yaml)
+Edit [`kiwi_bringup/config/hardware.yaml`](kiwi_bringup/config/hardware.yaml)
 to match the fitted hardware, then launch normally. All switches default to `true`:
 
 | Setting | Controls |
@@ -38,9 +38,9 @@ MuJoCo generation:
 
 ```mermaid
 flowchart LR
-    H[("hardware.yaml")] --> BR["lekiwi_bringup"]
+    H[("hardware.yaml")] --> BR["kiwi_bringup"]
     BR -->|"which drivers and nodes to start"| ST["LiDAR, ToF imager, audio,<br/>battery monitor, Gemini 2, navigation"]
-    BR -->|"passes the file"| CT["lekiwi_control"]
+    BR -->|"passes the file"| CT["kiwi_control"]
     CT --> XA["Xacro: the URDF with only<br/>the fitted assemblies"]
     CT --> CTL["which controllers start"]
     CT -->|"sim:=true"| MJ["MuJoCo model generation"]
@@ -86,7 +86,7 @@ flowchart LR
 | Term | Meaning |
 |------|---------|
 | Twist switch | `twist_switch_node` picks the velocity source: joystick (teleop, the start-up state) or Nav2; the **X** button toggles it |
-| Collision monitor | Nav2's `collision_monitor`, placed after the switch: it limits both teleop and Nav2 commands; the polygon depends on the direction of travel (see [lekiwi_navigation](lekiwi_navigation/README.md#collision-monitor)); hold **R1** to disable its predictive stop |
+| Collision monitor | Nav2's `collision_monitor`, placed after the switch: it limits both teleop and Nav2 commands; the polygon depends on the direction of travel (see [kiwi_navigation](kiwi_navigation/README.md#collision-monitor)); hold **R1** to disable its predictive stop |
 | Deadman | Hold **L1** for joystick drive commands to be sent |
 | `mission` | Navigation mode: `map` (build a map), `slam` or `amcl` (localize on a saved map, `map_name`). With `map` or `slam`, R5 switches between mapping and localization at run time |
 | `fusion_mode` | Which sensors the EKF fuses: `base` (wheel odometry and IMU), `imu` or `odom` |
@@ -96,12 +96,12 @@ flowchart LR
 
 | Package | Purpose |
 |---------|---------|
-| [`lekiwi_bringup`](lekiwi_bringup/README.md) | Top-level launch files that bring up the whole system, the udev rules and the boot services |
-| [`lekiwi_control`](lekiwi_control/README.md) | `ros2_control` setup, controllers, joystick teleop, diagnostics and emergency-stop handling |
-| [`lekiwi_description`](lekiwi_description/README.md) | URDF models and meshes for the mobile base |
-| [`lekiwi_mujoco`](lekiwi_mujoco/README.md) | MuJoCo models generated from the URDF, and a standalone (no ROS) viewer |
-| [`lekiwi_navigation`](lekiwi_navigation/README.md) | Nav2, SLAM (slam_toolbox), localization (AMCL), EKF sensor fusion, maps and waypoint patrol |
-| [`lekiwi_audio`](lekiwi_audio/README.md) | Spoken status announcements (e-stop, mode switching, waypoints, battery) |
+| [`kiwi_bringup`](kiwi_bringup/README.md) | Top-level launch files that bring up the whole system, the udev rules and the boot services |
+| [`kiwi_control`](kiwi_control/README.md) | `ros2_control` setup, controllers, joystick teleop, diagnostics and emergency-stop handling |
+| [`kiwi_description`](kiwi_description/README.md) | URDF models and meshes for the mobile base |
+| [`kiwi_mujoco`](kiwi_mujoco/README.md) | MuJoCo models generated from the URDF, and a standalone (no ROS) viewer |
+| [`kiwi_navigation`](kiwi_navigation/README.md) | Nav2, SLAM (slam_toolbox), localization (AMCL), EKF sensor fusion, maps and waypoint patrol |
+| [`kiwi_audio`](kiwi_audio/README.md) | Spoken status announcements (e-stop, mode switching, waypoints, battery) |
 
 The hardware drivers and simulation plugins are submodules under `modules/`.
 
@@ -113,7 +113,7 @@ The hardware drivers and simulation plugins are submodules under `modules/`.
 | [`ina260_battery_monitor`](https://github.com/adityakamath/ina260_battery_monitor) | INA260 battery monitor, with threshold events |
 | [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) | VL53L5CX ToF imager driver (a lifecycle node; its `vl53l5cx_python` library is a nested submodule, to be installed with pip; needs I2C, see its README) |
 | [`mujoco_ros2_plugins`](https://github.com/adityakamath/mujoco_ros2_plugins) | `mujoco_ros2_control` plugins: the simulated `/emergency_stop` service (`sim:=true` only) |
-| [`OrbbecSDK_ROS2`](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/kilted) | Orbbec's ROS 2 driver for the Gemini 2 (fork with a Kilted build fix and `tf_prefix`, needed only for the real camera; see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only)) |
+| [`OrbbecSDK_ROS2`](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/kilted) | Orbbec's ROS 2 driver for the Gemini 2 (fork with a Kilted build fix and `tf_prefix`, needed only for the real camera; see [`kiwi_bringup`](kiwi_bringup/README.md#gemini-2-driver-real-robot-only)) |
 
 ## Hardware
 
@@ -129,16 +129,16 @@ The hardware drivers and simulation plugins are submodules under `modules/`.
 
 ### udev rules
 
-The real robot needs stable device names for the LiDAR, the servo bus and the reSpeaker (details in [`lekiwi_bringup`](lekiwi_bringup/README.md#stable-device-names-udev)). Install the rules once per robot, then reconnect the devices or reboot:
+The real robot needs stable device names for the LiDAR, the servo bus and the reSpeaker (details in [`kiwi_bringup`](kiwi_bringup/README.md#stable-device-names-udev)). Install the rules once per robot, then reconnect the devices or reboot:
 
 ```bash
-sudo cp lekiwi_bringup/udev/99-lekiwi.rules /etc/udev/rules.d/
+sudo cp kiwi_bringup/udev/99-kiwi.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
 ### Boot services
 
-To start the Zenoh routers and the launch manager at boot, run `lekiwi_bringup/systemd/install-services.sh` once ([details](lekiwi_bringup/README.md#boot-services-systemd)).
+To start the Zenoh routers and the launch manager at boot, run `kiwi_bringup/systemd/install-services.sh` once ([details](kiwi_bringup/README.md#boot-services-systemd)).
 
 ## Installation
 
@@ -155,15 +155,15 @@ git submodule update --init --recursive modules/tof_imager_ros    # includes its
 git submodule update --init modules/mujoco_ros2_plugins    # only for sim:=true
 cd ~/ros2_ws
 rosdep install --from-paths src/lekiwi_ros2 --ignore-src -r -y --rosdistro $ROS_DISTRO
-colcon build --symlink-install --packages-up-to lekiwi_bringup
+colcon build --symlink-install --packages-up-to kiwi_bringup
 source install/setup.bash
 ```
 
 - `rosdep` needs `sudo rosdep init && rosdep update` once. With `-r` it continues past two messages: `ament_python` has no rosdep rule, and `orbbec_camera` is unresolved until you build the driver (below).
 - `--symlink-install` links the installed URDF, meshes and configs to the source tree, so edits take effect without a rebuild. Without it they are copies that go stale after an edit. Always build with it: a build without it leaves real directories under `build/` where a later `--symlink-install` build needs symlinks, and `orbbec_camera_msgs` then fails with `failed to create symbolic link ... Is a directory`. Delete the directory it names (`build/<pkg>/ament_cmake_python/<pkg>/<pkg>`) and build again.
 - **ToF imager (real robot):** enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses, e.g. `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python` (details in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use)). Without it the ToF node exits at start with `No module named 'vl53l5cx'`; set `vl53l5cx: false` in `hardware.yaml` to skip it. Not needed for `sim:=true`.
-- **Real camera:** build the Orbbec Gemini 2 driver, see [`lekiwi_bringup`](lekiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` as given there, or a workspace-wide `colcon build` fails on it.
-- **Simulation (`sim:=true`):** `sudo apt install ros-kilted-mujoco-ros2-control ros-kilted-mujoco-ros2-control-plugins` and `pip install -r lekiwi_mujoco/requirements.txt`; see [`lekiwi_mujoco`](lekiwi_mujoco/README.md#requirements).
+- **Real camera:** build the Orbbec Gemini 2 driver, see [`kiwi_bringup`](kiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` as given there, or a workspace-wide `colcon build` fails on it.
+- **Simulation (`sim:=true`):** `sudo apt install ros-kilted-mujoco-ros2-control ros-kilted-mujoco-ros2-control-plugins` and `pip install -r kiwi_mujoco/requirements.txt`; see [`kiwi_mujoco`](kiwi_mujoco/README.md#requirements).
 
 Windows is not supported yet.
 
@@ -172,7 +172,7 @@ Windows is not supported yet.
 Try it in simulation first (no hardware, no camera driver):
 
 ```bash
-ros2 launch lekiwi_bringup lekiwi.launch.py sim:=true      # add mujoco_gui:=true for the viewer, mujoco_scene:=home for a furnished apartment
+ros2 launch kiwi_bringup kiwi.launch.py sim:=true      # add mujoco_gui:=true for the viewer, mujoco_scene:=home for a furnished apartment
 ```
 
 Then check it is up and drive it, from a second terminal (`source install/setup.bash` first). The command publishes the same message the joystick sends, and has to repeat because the controller stops after 0.5 s without a command:
@@ -185,22 +185,22 @@ ros2 topic echo /odometry/filtered --field pose.pose.position   # x increases wh
 ros2 service call /emergency_stop std_srvs/srv/SetBool "{data: true}"   # stop all motors (false releases)
 ```
 
-On the real robot, install the udev rules above, check the wiring and ports in the [`lekiwi_control` configuration](lekiwi_control/README.md#configuration), and keep the emergency-stop button (**B**) within reach.
+On the real robot, install the udev rules above, check the wiring and ports in the [`kiwi_control` configuration](kiwi_control/README.md#configuration), and keep the emergency-stop button (**B**) within reach.
 
 ```bash
-ros2 launch lekiwi_bringup lekiwi.launch.py                                   # real robot: base with tray and Gemini 2
-ros2 launch lekiwi_bringup lekiwi.launch.py enable_camera:=false              # same, without the camera driver
-ros2 launch lekiwi_bringup lekiwi.launch.py mission:=map                      # SLAM mapping
-ros2 launch lekiwi_bringup lekiwi.launch.py mission:=amcl map_name:=livingroom1   # localize on a saved map
+ros2 launch kiwi_bringup kiwi.launch.py                                   # real robot: base with tray and Gemini 2
+ros2 launch kiwi_bringup kiwi.launch.py enable_camera:=false              # same, without the camera driver
+ros2 launch kiwi_bringup kiwi.launch.py mission:=map                      # SLAM mapping
+ros2 launch kiwi_bringup kiwi.launch.py mission:=amcl map_name:=livingroom1   # localize on a saved map
 ```
 
 ### Launch arguments
 
-The most common arguments for `lekiwi.launch.py` (`--show-arguments` lists them all):
+The most common arguments for `kiwi.launch.py` (`--show-arguments` lists them all):
 
 | Argument | Default | Description |
 |----------|---------|-------------|
-| `hardware_config` | `lekiwi_bringup/config/hardware.yaml` | Hardware profile; edit the default file or select another YAML |
+| `hardware_config` | `kiwi_bringup/config/hardware.yaml` | Hardware profile; edit the default file or select another YAML |
 | `mission` | `""` | Navigation mode: `map` (SLAM mapping), `slam` or `amcl` (localization, needs `map_name`). Empty maps from scratch, or uses AMCL if `map_name` is set |
 | `map_name` | `""` | Map to load, e.g. `livingroom1` |
 | `wp_loops` | `0` | Waypoint patrol passes per start: `0` loops forever, `N>0` runs `N` passes |
@@ -215,12 +215,12 @@ The most common arguments for `lekiwi.launch.py` (`--show-arguments` lists them 
 
 Which sensors are fitted comes from `hardware.yaml`. With the default profile, bringup launches full navigation and the collision-monitor velocity path; real sensor drivers and battery monitoring are skipped in simulation. Without a LiDAR (`lidar: false`) only the EKF runs and commands go straight to the base. Without an IMU (`imu: false`) use `fusion_mode:=odom`.
 
-Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). `depth_costmap:=true` and `ceiling_costmap:=true` add display-only 3D octomaps from the depth cloud (needs `pointcloud:=true`) and the ToF imager; both are off by default and Nav2 does not use them (see [`lekiwi_navigation`](lekiwi_navigation/README.md#display-only-3d-maps)). Real camera rates are configured in `lekiwi_bringup/config/gemini2.yaml` (color 10 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`lekiwi_bringup`](lekiwi_bringup/README.md#camera).
+Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). `depth_costmap:=true` and `ceiling_costmap:=true` add display-only 3D octomaps from the depth cloud (needs `pointcloud:=true`) and the ToF imager; both are off by default and Nav2 does not use them (see [`kiwi_navigation`](kiwi_navigation/README.md#display-only-3d-maps)). Real camera rates are configured in `kiwi_bringup/config/gemini2.yaml` (color 10 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`kiwi_bringup`](kiwi_bringup/README.md#camera).
 
 ### Running with a namespace
 
 ```bash
-ros2 launch lekiwi_bringup lekiwi.launch.py namespace:=robot1
+ros2 launch kiwi_bringup kiwi.launch.py namespace:=robot1
 ```
 
 Every node, topic, service and action moves under `/robot1/` (`/robot1/cmd_vel_teleop`, `/robot1/emergency_stop`, `/robot1/scan`, ...) and every TF frame gets a `robot1/` prefix (`robot1/odom`, `robot1/base_footprint`, `robot1/map`, ...). All robots share the one global `/tf`, so units on the same network no longer collide. Leave `namespace` empty (the default) and nothing changes: same names, same frames.
@@ -243,28 +243,28 @@ Teleoperation uses a **Steam Deck** as a generic joystick (not through Steam Inp
 | Right joystick button (8) | Submit the edited Nav2 target via `/nav2_send_goal` (Nav2 mode only) |
 | Y / A / Settings | Record / toggle / reset a waypoint patrol |
 
-`lekiwi_audio` announces these (unless `respeaker: false` in `hardware.yaml`).
+`kiwi_audio` announces these (unless `respeaker: false` in `hardware.yaml`).
 
-`joy_teleop` reads `/joy`. Start `joy_node` on this machine with `joy:=true`, or run `ros2 run joy joy_node` on the machine the joystick is plugged into (same `ROS_DOMAIN_ID`). For another gamepad, run `ros2 topic echo /joy`, note which axis or button each control changes, and edit the numbers in [`base_teleop.yaml`](lekiwi_control/config/base_teleop.yaml).
+`joy_teleop` reads `/joy`. Start `joy_node` on this machine with `joy:=true`, or run `ros2 run joy joy_node` on the machine the joystick is plugged into (same `ROS_DOMAIN_ID`). For another gamepad, run `ros2 topic echo /joy`, note which axis or button each control changes, and edit the numbers in [`base_teleop.yaml`](kiwi_control/config/base_teleop.yaml).
 
 ## Simulation
 
-`sim:=true` runs the same launch files against MuJoCo instead of the hardware, headless by default. [`lekiwi_mujoco`](lekiwi_mujoco/README.md) generates the model from the URDF; it covers the wheels, IMU, LiDAR, ToF imager, emergency stop and the Gemini 2. The battery monitor and audio are not simulated.
+`sim:=true` runs the same launch files against MuJoCo instead of the hardware, headless by default. [`kiwi_mujoco`](kiwi_mujoco/README.md) generates the model from the URDF; it covers the wheels, IMU, LiDAR, ToF imager, emergency stop and the Gemini 2. The battery monitor and audio are not simulated.
 
 ## Development
 
 | To do this | Look here |
 |------------|-----------|
-| Change the launch or add a launch argument | `lekiwi_bringup/launch/lekiwi.launch.py` (forwards to `lekiwi_control/launch/control.launch.py` and `lekiwi_navigation/launch/navigation.launch.py`) |
-| Change the robot model | `lekiwi_description/urdf/` (`base.urdf.xacro`, `base.module.xacro`, the per-sensor `*.module.xacro` files, `base.common.xacro`) |
-| Move or re-orient a sensor (LiDAR, IMU, microphones, ToF imager, camera) | the offsets in `lekiwi_description/urdf/base.common.xacro`, then regenerate (below) |
-| Change joystick buttons or speed limits | `lekiwi_control/config/base_teleop.yaml`; `lekiwi_navigation/launch/nav2.launch.py` derives the Nav2 overrides from it |
+| Change the launch or add a launch argument | `kiwi_bringup/launch/kiwi.launch.py` (forwards to `kiwi_control/launch/control.launch.py` and `kiwi_navigation/launch/navigation.launch.py`) |
+| Change the robot model | `kiwi_description/urdf/` (`base.urdf.xacro`, `base.module.xacro`, the per-sensor `*.module.xacro` files, `base.common.xacro`) |
+| Move or re-orient a sensor (LiDAR, IMU, microphones, ToF imager, camera) | the offsets in `kiwi_description/urdf/base.common.xacro`, then regenerate (below) |
+| Change joystick buttons or speed limits | `kiwi_control/config/base_teleop.yaml`; `kiwi_navigation/launch/nav2.launch.py` derives the Nav2 overrides from it |
 
 After editing the URDF, regenerate the pre-built files:
 
 ```bash
-python3 lekiwi_description/test/test_urdf_xacro.py --write       # urdf/base.urdf
-cd lekiwi_mujoco && python3 -m lekiwi_mujoco.build_mujoco_models  # MuJoCo models
+python3 kiwi_description/test/test_urdf_xacro.py --write       # urdf/base.urdf
+cd kiwi_mujoco && python3 -m kiwi_mujoco.build_mujoco_models  # MuJoCo models
 ```
 
 ### Tests and lint
@@ -275,9 +275,9 @@ used by ROS and colcon:
 ```bash
 # From the workspace root
 python3 -m pip install -r src/lekiwi_ros2/requirements-dev.txt
-python3 -m pip install -r src/lekiwi_ros2/lekiwi_mujoco/requirements.txt
-python3 -m pip install -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt
-pytest src/lekiwi_ros2/lekiwi_*/test -q
+python3 -m pip install -r src/lekiwi_ros2/kiwi_mujoco/requirements.txt
+python3 -m pip install -r src/lekiwi_ros2/kiwi_audio/requirements-build.txt
+pytest src/lekiwi_ros2/kiwi_*/test -q
 ```
 
 Keep the ROS `launch_testing` pytest plugin enabled for the full suite. Build the pinned
@@ -294,9 +294,9 @@ distro's `ament_flake8`, `ament_pep257` and `ament_lint_cmake` packages):
 
 ```bash
 ruff check .
-ament_flake8 lekiwi_*
-ament_pep257 lekiwi_*
-ament_lint_cmake lekiwi_*/CMakeLists.txt
+ament_flake8 kiwi_*
+ament_pep257 kiwi_*
+ament_lint_cmake kiwi_*/CMakeLists.txt
 ```
 
 Ruff excludes the `modules/` submodules, which keep their own lint policies. ROS lint owns import
