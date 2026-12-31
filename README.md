@@ -133,6 +133,7 @@ The hardware drivers and simulation plugins are submodules under `modules/`.
 | [`bno055_hardware_interface`](https://github.com/adityakamath/bno055_hardware_interface) | `ros2_control` interface for the BNO055 IMU |
 | [`ldlidar_ros2`](https://github.com/adityakamath/ldlidar_ros2) | LD06 LiDAR driver with bug fixes |
 | [`ina260_battery_monitor`](https://github.com/adityakamath/ina260_battery_monitor) | INA260 battery monitor, with threshold events |
+| [`ros2_launch_manager`](https://github.com/adityakamath/ros2_launch_manager) | Starts and stops launch files through ROS services. It runs the `mapping` and `amcl` entries in `kiwi_bringup/config/launch_manager.yaml` |
 | [`tof_imager_ros`](https://github.com/adityakamath/tof_imager_ros) | VL53L5CX ToF imager driver, a lifecycle node.<br>Its `vl53l5cx_python` library is a nested submodule, installed with pip. It needs I2C, see its README |
 | [`mujoco_ros2_plugins`](https://github.com/adityakamath/mujoco_ros2_plugins) | `mujoco_ros2_control` plugins: the simulated `/emergency_stop` service (`sim:=true` only) |
 | [`OrbbecSDK_ROS2`](https://github.com/adityakamath/OrbbecSDK_ROS2/tree/lyrical) | Orbbec's ROS 2 driver for the Gemini 2. Needed only for the real camera.<br>It is the `lyrical` branch of a fork of [the upstream driver](https://github.com/orbbec/OrbbecSDK_ROS2). See [`kiwi_bringup`](kiwi_bringup/README.md#gemini-2-driver-real-robot-only) |
@@ -172,7 +173,7 @@ cd ~/ros2_ws/src
 git clone https://github.com/adityakamath/lekiwi_ros2.git
 cd lekiwi_ros2
 git submodule update --init modules/sts_hardware_interface modules/bno055_hardware_interface \
-  modules/ldlidar_ros2 modules/ina260_battery_monitor
+  modules/ldlidar_ros2 modules/ina260_battery_monitor modules/ros2_launch_manager
 git submodule update --init --recursive modules/tof_imager_ros    # includes its vl53l5cx_python library
 git submodule update --init modules/mujoco_ros2_plugins    # only for sim:=true
 cd ~/ros2_ws

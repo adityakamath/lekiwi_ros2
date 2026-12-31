@@ -21,3 +21,6 @@
 [submodule "modules/tof_imager_ros"]
 	path = modules/tof_imager_ros
 	url = https://github.com/adityakamath/tof_imager_ros
+[submodule "modules/ros2_launch_manager"]
+	path = modules/ros2_launch_manager
+	url = https://github.com/adityakamath/ros2_launch_manager.git
