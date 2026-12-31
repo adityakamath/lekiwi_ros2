@@ -320,17 +320,93 @@
     source_timeout: 1.0
     base_shift_correction: true
     stop_pub_timeout: 1.0
+    holonomic: true
     polygons: ["FootprintApproach"]
+    # One polygon per travel direction (8 sectors of 45 deg): the leading half of the robot square that leads, so an obstacle beside or behind the
+    # robot cannot block a move away from it (a single full-footprint polygon stopped every move, strafing away included).
+    # The polygon keeps its name: the R1 bypass in lekiwi_control toggles FootprintApproach.enabled.
     FootprintApproach:
-      type: "polygon"
+      type: "velocity_polygon"
+      holonomic: true
       action_type: "approach"
-      footprint_topic: "local_costmap/published_footprint"
-      points: "[[0.17, 0.17], [0.17, -0.17], [-0.17, -0.17], [-0.17, 0.17]]"   # robot_radius square; without it a reconfigure fails
       time_before_collision: 0.8
       simulation_time_step: 0.1
       min_points: 10
       visualize: false
       enabled: true
+      velocity_polygons: ["forward", "forward_left", "left", "backward_left", "backward", "backward_right", "right", "forward_right", "stopped"]
+      forward:
+        points: "[[0.17, 0.17], [0.17, -0.17], [0, -0.17], [0, 0.17]]"
+        linear_min: 0.03
+        linear_max: 1.0
+        direction_start_angle: -0.3927
+        direction_end_angle: 0.3927
+        theta_min: -4.0
+        theta_max: 4.0
+      forward_left:
+        points: "[[0.17, -0.17], [0.17, 0.17], [-0.17, 0.17], [-0.17, 0], [0, 0], [0, -0.17]]"
+        linear_min: 0.03
+        linear_max: 1.0
+        direction_start_angle: 0.3927
+        direction_end_angle: 1.1781
+        theta_min: -4.0
+        theta_max: 4.0
+      left:
+        points: "[[0.17, 0.17], [0.17, 0], [-0.17, 0], [-0.17, 0.17]]"
+        linear_min: 0.03
+        linear_max: 1.0
+        direction_start_angle: 1.1781
+        direction_end_angle: 1.9635
+        theta_min: -4.0
+        theta_max: 4.0
+      backward_left:
+        points: "[[-0.17, -0.17], [-0.17, 0.17], [0.17, 0.17], [0.17, 0], [0, 0], [0, -0.17]]"
+        linear_min: 0.03
+        linear_max: 1.0
+        direction_start_angle: 1.9635
+        direction_end_angle: 2.7489
+        theta_min: -4.0
+        theta_max: 4.0
+      backward:
+        points: "[[0, 0.17], [0, -0.17], [-0.17, -0.17], [-0.17, 0.17]]"
+        linear_min: 0.03
+        linear_max: 1.0
+        direction_start_angle: 2.7489
+        direction_end_angle: -2.7489
+        theta_min: -4.0
+        theta_max: 4.0
+      backward_right:
+        points: "[[-0.17, 0.17], [-0.17, -0.17], [0.17, -0.17], [0.17, 0], [0, 0], [0, 0.17]]"
+        linear_min: 0.03
+        linear_max: 1.0
+        direction_start_angle: -2.7489
+        direction_end_angle: -1.9635
+        theta_min: -4.0
+        theta_max: 4.0
+      right:
+        points: "[[0.17, 0], [0.17, -0.17], [-0.17, -0.17], [-0.17, 0]]"
+        linear_min: 0.03
+        linear_max: 1.0
+        direction_start_angle: -1.9635
+        direction_end_angle: -1.1781
+        theta_min: -4.0
+        theta_max: 4.0
+      forward_right:
+        points: "[[0.17, 0.17], [0.17, -0.17], [-0.17, -0.17], [-0.17, 0], [0, 0], [0, 0.17]]"
+        linear_min: 0.03
+        linear_max: 1.0
+        direction_start_angle: -1.1781
+        direction_end_angle: -0.3927
+        theta_min: -4.0
+        theta_max: 4.0
+      stopped:   # no linear motion (rotation in place): a tiny polygon, so the robot can turn out of a tight space
+        points: "[[0.03, 0.03], [0.03, -0.03], [-0.03, -0.03], [-0.03, 0.03]]"
+        linear_min: 0.0
+        linear_max: 0.03
+        direction_start_angle: -3.1415
+        direction_end_angle: 3.1415
+        theta_min: -4.0
+        theta_max: 4.0
     observation_sources: ["scan"]
     scan:
       type: "scan"
