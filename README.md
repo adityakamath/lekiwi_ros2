@@ -10,7 +10,20 @@ ROS 2 software stack for the Kiwi 3-wheel omnidirectional mobile robot. It provi
 
 ## ⚠️ Safety and Warnings
 
-**This is a real, motorized robot with no hardwired physical emergency stop.** `/emergency_stop` is a software service call (toggled via joystick button or Foxglove) that tells the hardware interface to stop issuing motor commands. While it is on, `/twist_switch` refuses a mode change, `/waypoint_follow` refuses a start and `/nav2_send_goal` refuses a goal (`success: false`, with the reason), and no velocity command is forwarded; the state is the latched `emergency_stop_active` topic. It is not a hardware kill switch, and it will not help if the software stack itself has hung, crashed, or lost connection to the joystick.
+**This is a real, motorized robot with no hardwired physical emergency stop.**
+
+The emergency stop is a software service, `/emergency_stop`. Toggle it with the joystick button (**B**) or Foxglove. It tells the hardware interface to stop sending motor commands.
+
+While the emergency stop is on:
+
+- No velocity command is forwarded to the motors.
+- `/twist_switch` refuses a mode change.
+- `/waypoint_follow` refuses a start.
+- `/nav2_send_goal` refuses a goal (`success: false`, with the reason).
+
+The state is the latched topic `emergency_stop_active`.
+
+It is **not** a hardware kill switch. It does not help if the software has hung or crashed, or if the robot lost the connection to the joystick.
 
 This repository is a work in progress and includes experimental and AI-generated content. Expect breaking changes. No warranty, express or implied — see [LICENSE](LICENSE).
 
@@ -160,8 +173,14 @@ source install/setup.bash
 ```
 
 - `rosdep` needs `sudo rosdep init && rosdep update` once. With `-r` it continues past two messages: `ament_python` has no rosdep rule, and `orbbec_camera` is unresolved until you build the driver (below).
-- `--symlink-install` links the installed URDF, meshes and configs to the source tree, so edits take effect without a rebuild. Without it they are copies that go stale after an edit. Always build with it: a build without it leaves real directories under `build/` where a later `--symlink-install` build needs symlinks, and `orbbec_camera_msgs` then fails with `failed to create symbolic link ... Is a directory`. Delete the directory it names (`build/<pkg>/ament_cmake_python/<pkg>/<pkg>`) and build again.
-- **ToF imager (real robot):** enable I2C on the Raspberry Pi and install the sensor library into the system Python that ROS uses, e.g. `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python` (details in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use)). Without it the ToF node exits at start with `No module named 'vl53l5cx'`; set `vl53l5cx: false` in `hardware.yaml` to skip it. Not needed for `sim:=true`.
+- `--symlink-install` links the installed URDF, meshes and configs to the source tree. Edits take effect without a rebuild. Always build with it.
+  - Without it, a later `--symlink-install` build fails. `orbbec_camera_msgs` reports `failed to create symbolic link ... Is a directory`.
+  - Fix: delete the directory the error names (`build/<pkg>/ament_cmake_python/<pkg>/<pkg>`) and build again.
+- **ToF imager (real robot):**
+  - Enable I2C on the Raspberry Pi.
+  - Install the sensor library into the system Python that ROS uses, for example `pip3 install --break-system-packages ./src/lekiwi_ros2/modules/tof_imager_ros/vl53l5cx_python`. Details are in the [`tof_imager_ros` README](https://github.com/adityakamath/tof_imager_ros#how-to-use).
+  - Without it, the ToF node exits at start with `No module named 'vl53l5cx'`. Set `vl53l5cx: false` in `hardware.yaml` to skip it.
+  - Not needed for `sim:=true`.
 - **Real camera:** build the Orbbec Gemini 2 driver, see [`kiwi_bringup`](kiwi_bringup/README.md#gemini-2-driver-real-robot-only). Initialize `modules/OrbbecSDK_ROS2` as given there, or a workspace-wide `colcon build` fails on it.
 - **Simulation (`sim:=true`):** `sudo apt install ros-kilted-mujoco-ros2-control ros-kilted-mujoco-ros2-control-plugins` and `pip install -r kiwi_mujoco/requirements.txt`; see [`kiwi_mujoco`](kiwi_mujoco/README.md#requirements).
 
@@ -213,9 +232,18 @@ The most common arguments for `kiwi.launch.py` (`--show-arguments` lists them al
 | `joy` | `false` | Launch `joy_node` on this device (set `true` if the joystick is plugged in locally) |
 | `namespace` | `""` | Robot namespace, e.g. `robot1`; see [Running with a namespace](#running-with-a-namespace) |
 
-Which sensors are fitted comes from `hardware.yaml`. With the default profile, bringup launches full navigation and the collision-monitor velocity path; real sensor drivers and battery monitoring are skipped in simulation. Without a LiDAR (`lidar: false`) only the EKF runs and commands go straight to the base. Without an IMU (`imu: false`) use `fusion_mode:=odom`.
+Which sensors are fitted comes from `hardware.yaml`:
 
-Camera arguments: `enable_camera:=false` skips the real or simulated camera, `pointcloud:=true` adds a colored point cloud (off by default). `depth_costmap:=true` and `ceiling_costmap:=true` add display-only 3D octomaps from the depth cloud (needs `pointcloud:=true`) and the ToF imager; both are off by default and Nav2 does not use them (see [`kiwi_navigation`](kiwi_navigation/README.md#display-only-3d-maps)). Real camera rates are configured in `kiwi_bringup/config/gemini2.yaml` (color 10 FPS, depth 5 FPS; the camera's own IMU is off by default); simulation renders at 5 Hz. See [`kiwi_bringup`](kiwi_bringup/README.md#camera).
+- With the default profile, bringup starts full navigation and the collision-monitor velocity path. Real sensor drivers and battery monitoring are skipped in simulation.
+- Without a LiDAR (`lidar: false`), only the EKF runs and commands go straight to the base.
+- Without an IMU (`imu: false`), use `fusion_mode:=odom`.
+
+Camera arguments:
+
+- `enable_camera:=false` skips the real or simulated camera.
+- `pointcloud:=true` adds a colored point cloud (off by default).
+- `depth_costmap:=true` and `ceiling_costmap:=true` add display-only 3D octomaps from the depth cloud (needs `pointcloud:=true`) and the ToF imager. Both are off by default, and Nav2 does not use them (see [`kiwi_navigation`](kiwi_navigation/README.md#display-only-3d-maps)).
+- Real camera rates are set in `kiwi_bringup/config/gemini2.yaml`: color 10 FPS, depth 5 FPS, camera IMU off. Simulation renders at 5 Hz. See [`kiwi_bringup`](kiwi_bringup/README.md#camera).
 
 ### Running with a namespace
 
@@ -223,9 +251,24 @@ Camera arguments: `enable_camera:=false` skips the real or simulated camera, `po
 ros2 launch kiwi_bringup kiwi.launch.py namespace:=robot1
 ```
 
-Every node, topic, service and action moves under `/robot1/` (`/robot1/cmd_vel_teleop`, `/robot1/emergency_stop`, `/robot1/scan`, ...) and every TF frame gets a `robot1/` prefix (`robot1/odom`, `robot1/base_footprint`, `robot1/map`, ...). All robots share the one global `/tf`, so units on the same network no longer collide. Leave `namespace` empty (the default) and nothing changes: same names, same frames.
+Every node, topic, service and action moves under `/robot1/`. Every TF frame gets a `robot1/` prefix.
 
-`controller_manager`'s own status stays on the global `/diagnostics`, because ros2_control warns about remapping that node. Point tools at the namespaced names, for example `ros2 service call /robot1/emergency_stop std_srvs/srv/SetBool "{data: true}"`. The Foxglove bridge and any remote joystick publisher must use `/robot1/joy` and the other prefixed names too. In simulation the sensor frames are prefixed as well. The Gemini 2 driver publishes its own TF for the RGB, depth, point cloud and IMU frames; the `tf_prefix` it takes from `namespace` puts them all under `robot1/gemini2_link`.
+| Without a namespace | With `namespace:=robot1` |
+|---|---|
+| `/cmd_vel_teleop` | `/robot1/cmd_vel_teleop` |
+| `/emergency_stop` | `/robot1/emergency_stop` |
+| `/scan` | `/robot1/scan` |
+| frame `odom` | frame `robot1/odom` |
+| frame `base_footprint` | frame `robot1/base_footprint` |
+| frame `map` | frame `robot1/map` |
+
+- All robots share the one global `/tf`, so units on the same network no longer collide.
+- With `namespace` empty (the default), nothing changes: same names, same frames.
+- Point your tools at the namespaced names. For example: `ros2 service call /robot1/emergency_stop std_srvs/srv/SetBool "{data: true}"`.
+- The Foxglove bridge and any remote joystick publisher must use `/robot1/joy` and the other prefixed names too.
+- `controller_manager` keeps its status on the global `/diagnostics`, because ros2_control warns about remapping that node.
+- In simulation, the sensor frames are prefixed as well.
+- The Gemini 2 driver publishes its own TF for the RGB, depth, point cloud and IMU frames. Its `tf_prefix` comes from `namespace`, so they all sit under `robot1/gemini2_link`.
 
 ### Joystick
 
