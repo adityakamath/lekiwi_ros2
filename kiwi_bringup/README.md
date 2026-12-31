@@ -195,7 +195,7 @@ Three services bring the robot to a state where the web page and clients can sta
 | Service | Runs | Notes |
 |---------|------|-------|
 | `zenohd.service` | `zenohd`, the router of the ROS 2 graph (`rmw_zenoh_cpp`) | skipped if you already installed a unit of that name |
-| `kiwi-web-router.service` | `systemd/web_router.sh`: an `rmw_zenohd` with WebSocket listeners on port 7582, joined to `zenohd` | listens on the Tailscale address and localhost only, and waits until Tailscale has an address |
+| `web-router.service` | `systemd/web_router.sh`: an `rmw_zenohd` with WebSocket listeners on port 7582, joined to `zenohd` | listens on the Tailscale address and localhost only, and waits until Tailscale has an address |
 | `ros2-launch-manager.service` | [`ros2_launch_manager`](https://github.com/adityakamath/ros2_launch_manager) with `config/launch_manager.yaml`; its unit is made by `cli install --dry-run` | starts and stops `/launch_manager/mapping` and `/launch_manager/amcl`; **no authentication** (see the warning below) |
 
 > [!WARNING]
