@@ -72,11 +72,11 @@ jobs:
             ros-${{ matrix.ros_distro }}-teleop-twist-keyboard \
             ros-${{ matrix.ros_distro }}-xacro
           pip install --break-system-packages --ignore-installed -r src/lekiwi_ros2/requirements-dev.txt
-          pip install --break-system-packages --ignore-installed -r src/lekiwi_ros2/lekiwi_mujoco/requirements.txt
-          # test_render_phrases.py imports lekiwi_audio.tts to monkeypatch Synthesizer, which
+          pip install --break-system-packages --ignore-installed -r src/lekiwi_ros2/kiwi_mujoco/requirements.txt
+          # test_render_phrases.py imports kiwi_audio.tts to monkeypatch Synthesizer, which
           # imports onnxruntime/kokoro_onnx/soundfile at module level even though the tests
           # themselves stub out the actual model - so these still need to be installed here.
-          pip install --break-system-packages --ignore-installed -r src/lekiwi_ros2/lekiwi_audio/requirements-build.txt
+          pip install --break-system-packages --ignore-installed -r src/lekiwi_ros2/kiwi_audio/requirements-build.txt
 
       - name: Install the MuJoCo plugin build dependencies
         # For modules/mujoco_ros2_plugins (C++) and the headless MuJoCo launch test.
@@ -88,7 +88,7 @@ jobs:
         run: |
           . /opt/ros/${{ matrix.ros_distro }}/setup.sh
           colcon build --packages-select \
-            lekiwi_control lekiwi_navigation lekiwi_description lekiwi_mujoco lekiwi_bringup lekiwi_audio \
+            kiwi_control kiwi_navigation kiwi_description kiwi_mujoco kiwi_bringup kiwi_audio \
             mujoco_ros2_plugins sts_hardware_interface \
             --packages-ignore \
               orbbec_camera orbbec_camera_msgs orbbec_description \
@@ -105,9 +105,9 @@ jobs:
         run: |
           . /opt/ros/${{ matrix.ros_distro }}/setup.sh
           cd src/lekiwi_ros2
-          ament_flake8 lekiwi_*
-          ament_pep257 lekiwi_*
-          ament_lint_cmake lekiwi_*/CMakeLists.txt
+          ament_flake8 kiwi_*
+          ament_pep257 kiwi_*
+          ament_lint_cmake kiwi_*/CMakeLists.txt
 
       - name: pytest
         # Run launch wiring and model checks without starting hardware drivers.
@@ -115,20 +115,20 @@ jobs:
           . /opt/ros/${{ matrix.ros_distro }}/setup.sh
           . install/setup.sh
           pytest \
-            src/lekiwi_ros2/lekiwi_control/test \
-            src/lekiwi_ros2/lekiwi_navigation/test \
-            src/lekiwi_ros2/lekiwi_description/test \
-            src/lekiwi_ros2/lekiwi_mujoco/test \
-            src/lekiwi_ros2/lekiwi_audio/test \
-            src/lekiwi_ros2/lekiwi_bringup/test
+            src/lekiwi_ros2/kiwi_control/test \
+            src/lekiwi_ros2/kiwi_navigation/test \
+            src/lekiwi_ros2/kiwi_description/test \
+            src/lekiwi_ros2/kiwi_mujoco/test \
+            src/lekiwi_ros2/kiwi_audio/test \
+            src/lekiwi_ros2/kiwi_bringup/test
 
-      - name: basedpyright (lekiwi_control)
+      - name: basedpyright (kiwi_control)
         # Needs rclpy and the message packages importable, so it runs here after colcon build.
         run: |
           . /opt/ros/${{ matrix.ros_distro }}/setup.sh
           . install/setup.sh
           pip install --break-system-packages --ignore-installed basedpyright
-          cd src/lekiwi_ros2 && basedpyright lekiwi_control/lekiwi_control
+          cd src/lekiwi_ros2 && basedpyright kiwi_control/kiwi_control
 
   mujoco:
     name: MuJoCo models and keyboard (${{ matrix.os }})
@@ -149,6 +149,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install simulation dependencies
-        run: pip install -e ./lekiwi_mujoco "pytest<8"
+        run: pip install -e ./kiwi_mujoco "pytest<8"
       - name: Validate generated models, dynamics and URDF geometry
-        run: pytest lekiwi_mujoco/test -q
+        run: pytest kiwi_mujoco/test -q

@@ -43,12 +43,12 @@ Makefile
 graphify-out/
 
 # Maps — keep the maps/ directory but ignore saved map subdirectories
-lekiwi_navigation/maps/*/
+kiwi_navigation/maps/*/
 
 # Kokoro TTS model files (116 MB) — downloaded on demand by render_phrases.py,
-# not committed. See lekiwi_audio/lekiwi_audio/render_phrases.py.
-lekiwi_audio/voices/kokoro/*.onnx
-lekiwi_audio/voices/kokoro/*.bin
+# not committed. See kiwi_audio/kiwi_audio/render_phrases.py.
+kiwi_audio/voices/kokoro/*.onnx
+kiwi_audio/voices/kokoro/*.bin
 
 # Local package build exclusions (any directory)
 COLCON_IGNORE

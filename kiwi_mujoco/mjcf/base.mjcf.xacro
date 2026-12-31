@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- Base MJCF entry point. Build the runnable model with build_mujoco_models. -->
+<mujoco xmlns:xacro="http://www.ros.org/wiki/xacro" model="kiwi">
+
+  <!-- Robot assets only; build_mujoco_models.py composes a separate scene. -->
+  <xacro:include filename="$(find kiwi_mujoco)/mjcf/base_shared.xml"/>
+
+  <worldbody>
+    <body name="base_link" pos="0 0 0.040640" childclass="kiwi_base">
+      <include file="$(find kiwi_mujoco)/mjcf/base_subtree.xml"/>
+    </body>
+  </worldbody>
+</mujoco>

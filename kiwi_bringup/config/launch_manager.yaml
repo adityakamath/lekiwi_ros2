@@ -1,0 +1,38 @@
+# Kiwi's configuration for ros2_launch_manager.
+# LEKIWI_ROS2=<the lekiwi_ros2 checkout> ros2 run ros2_launch_manager manager --ros-args --params-file launch_manager.yaml
+# /**: loads in any namespace; relative names and {namespace} follow the manager's namespace.
+/**:
+  ros__parameters:
+    entries: [mapping, amcl]
+    mapping:
+      launch: [kiwi_bringup, kiwi.launch.py]
+      args: ["namespace:={namespace}"]
+      ready_node: controller_manager
+      stop_external: true
+      before_stop: [estop]
+    amcl:
+      launch: [kiwi_bringup, kiwi.launch.py]
+      args: ["mission:=amcl", "namespace:={namespace}"]
+      options: [map_name]
+      map_name:
+        dirs_in: ${LEKIWI_ROS2}/kiwi_navigation/maps
+        required_file: map.yaml
+      ready_node: controller_manager
+      stop_external: true
+      before_stop: [estop]
+    hooks: [estop]
+    estop:
+      service: emergency_stop
+      type: set_bool
+      value: true
+    guards: [battery]
+    battery:
+      source: file
+      path: /run/ina260-battery-monitor/state.json
+      field: percentage
+      report: [power_supply_status, voltage]
+      warn_below: 0.25
+      block_below: 0.10
+      ignore_if:
+        field: power_supply_status
+        values: [1, 4]

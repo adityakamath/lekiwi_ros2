@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="kiwi">
+
+  <xacro:include filename="$(find kiwi_description)/urdf/base.common.xacro"/>
+  <xacro:include filename="$(find kiwi_description)/urdf/base.control.xacro"/>
+  <xacro:include filename="$(find kiwi_description)/urdf/base.module.xacro"/>
+  <xacro:include filename="$(find kiwi_description)/urdf/gemini2.module.xacro"/>
+
+  <!-- Standalone kiwi base instantiation -->
+  <link name="base_footprint"/>
+  <xacro:kiwi_base_module parent="base_footprint">
+    <origin xyz="0 0 ${wheel_radius - wheel_base_offset_z}" rpy="0 0 0"/>
+  </xacro:kiwi_base_module>
+
+  <!-- Static Gemini 2 on the base camera mount. -->
+  <xacro:if value="${has_gemini2}">
+    <xacro:gemini2_camera parent="base_link">
+      <origin xyz="${gemini2_base_offset_x} 0 ${gemini2_base_offset_z}" rpy="0 0 0"/>
+    </xacro:gemini2_camera>
+  </xacro:if>
+
+  <!-- Gazebo simulation: spawns controller_manager inside the gz_sim process, loading
+       $(arg simulation_controllers). Inert (ignored) outside Gazebo, so this is safe to
+       leave in place regardless of ros2_control_hardware_type. -->
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg simulation_controllers)</parameters>
+    </plugin>
+  </gazebo>
+
+</robot>
