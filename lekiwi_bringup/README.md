@@ -16,7 +16,9 @@ The top-level launch files for LeKiwi. One command starts the whole system (cont
 | `config/tof.yaml` | ToF imager resolution, ranging rate, frame and publish period |
 | `config/battery_overrides.yaml` | LeKiwi's overrides on top of the battery monitor's defaults (state file, 5 Hz rate) |
 | `config/diagnostic_aggregator.yaml` | The single top-level health view on `/diagnostics_agg` |
+| `config/launch_manager.yaml` | The `mapping` and `amcl` entries that `ros2_launch_manager` starts and stops (readiness node, e-stop before stop, battery guard) |
 | `udev/99-lekiwi.rules` | Stable device names for the LiDAR and servo bus |
+| `systemd/` | Boot services: Zenoh router, WebSocket router for the web page, launch manager, and `install-services.sh` |
 
 ## Requirements
 
@@ -145,6 +147,24 @@ ros2 topic hz /tof/pointcloud          # published only while something subscrib
 Set `vl53l5cx: false` in `hardware.yaml` if no sensor is fitted.
 
 The ToF imager starts 20 s after launch, once the controllers are active. It reads the sensor only while `tof/pointcloud` has a subscriber.
+
+## Boot services (systemd)
+
+Three services bring the robot to a state where the web page and clients can start the stack. The battery monitor has its own unit in [`ina260_battery_monitor`](../modules/ina260_battery_monitor/README.md) and the MCP server in [ros2-skill](https://github.com/adityakamath/ros2-skill).
+
+| Service | Runs | Notes |
+|---------|------|-------|
+| `zenohd.service` | `zenohd`, the router of the ROS 2 graph (`rmw_zenoh_cpp`) | skipped if you already installed a unit of that name |
+| `lekiwi-web-router.service` | `systemd/web_router.sh`: an `rmw_zenohd` with WebSocket listeners on port 7582, joined to `zenohd` | listens on the Tailscale address and localhost only, and waits until Tailscale has an address |
+| `lekiwi-launch-manager.service` | `systemd/launch_manager.sh`: [`ros2_launch_manager`](https://github.com/adityakamath/ros2_launch_manager) with `config/launch_manager.yaml` | starts and stops `/launch_manager/mapping` and `/launch_manager/amcl`; it has **no authentication**, so anyone who reaches the router can start the stack; stopping the service stops the stack |
+
+Install once per robot (needs `sudo`; the services run as the user who runs `sudo`, or the user you name):
+
+```bash
+sudo lekiwi_bringup/systemd/install-services.sh
+```
+
+Then remove the old `@reboot` lines for the web router and the launch manager from the crontab (`crontab -e`), or the processes start twice. Check with `systemctl status lekiwi-web-router lekiwi-launch-manager`. The scripts read `ROS_DISTRO` (default `lyrical`) and `WS` (default `~/ros2_ws`).
 
 ## Raspberry Pi 5 system settings
 

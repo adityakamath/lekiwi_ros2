@@ -96,7 +96,7 @@ flowchart LR
 
 | Package | Purpose |
 |---------|---------|
-| [`lekiwi_bringup`](lekiwi_bringup/README.md) | Top-level launch files that bring up the whole system, and the udev rules |
+| [`lekiwi_bringup`](lekiwi_bringup/README.md) | Top-level launch files that bring up the whole system, the udev rules and the boot services |
 | [`lekiwi_control`](lekiwi_control/README.md) | `ros2_control` setup, controllers, joystick teleop, diagnostics and emergency-stop handling |
 | [`lekiwi_description`](lekiwi_description/README.md) | URDF models and meshes for the mobile base |
 | [`lekiwi_mujoco`](lekiwi_mujoco/README.md) | MuJoCo models generated from the URDF, and a standalone (no ROS) viewer |
@@ -135,6 +135,10 @@ The real robot needs stable device names for the LiDAR, the servo bus and the re
 sudo cp lekiwi_bringup/udev/99-lekiwi.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
+
+### Boot services
+
+To start the Zenoh routers and the launch manager at boot, run `sudo lekiwi_bringup/systemd/install-services.sh` once ([details](lekiwi_bringup/README.md#boot-services-systemd)).
 
 ## Installation
 

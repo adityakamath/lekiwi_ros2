@@ -1,0 +1,14 @@
+[Unit]
+Description=Zenoh WebSocket router for the web page (joins zenohd on 7447)
+After=zenohd.service tailscaled.service
+Wants=zenohd.service
+
+[Service]
+Type=simple
+User=@USER@
+ExecStart=/bin/bash @SRC@/systemd/web_router.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
