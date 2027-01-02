@@ -99,6 +99,10 @@ Button **8 (right joystick press)** calls `/nav2_send_goal` (`std_srvs/srv/SetBo
 
 ## How it works
 
+### If the computer stops talking
+
+The wheel servos run with a dead man's switch (`velocity_deadman`, 0.4 s, in `kiwi_description/urdf/base.control.xacro`; see the `sts_hardware_interface` README). Each keeps only that much travel queued, so the wheels stop by themselves if the computer hangs or browns out, or `ros2_control_node` freezes or dies. This is besides the controller's `cmd_vel_timeout` and the emergency stop, which both need that program to be running. Tested with the program frozen and killed, not with a hung or unpowered computer. It does not replace a power switch.
+
 Velocity commands take one path:
 
 - `joy_teleop` publishes on `/cmd_vel_teleop`.
