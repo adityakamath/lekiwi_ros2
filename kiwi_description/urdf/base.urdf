@@ -27,6 +27,7 @@
       <param name="enable_mock_mode">true</param>
       <!-- Proportional ACC: scale per-wheel acceleration so all wheels finish ramping in equal time -->
       <param name="proportional_acc_max">25</param>
+      <param name="velocity_deadman">0.4</param>
     </hardware>
     <!-- Left wheel joint (Motor ID 7) -->
     <joint name="left_wheel_joint">
