@@ -33,6 +33,10 @@
   <xacro:arg name="imu_axis_remap" default="P1"/>      <!-- Mounting orientation P0-P7, see BNO055 datasheet Table 3-4 -->
   <xacro:arg name="imu_sensor_mode" default="NDOF"/>   <!-- Fusion mode: NDOF, NDOF_FMC_OFF, IMUPLUS -->
 
+  <!-- Seconds of travel each wheel keeps queued in its servo (step mode): if the computer hangs, dies or
+       loses power, or ros2_control_node freezes, the wheels stop by themselves. 0 = plain wheel mode. -->
+  <xacro:arg name="velocity_deadman"      default="0.4"/>
+
   <!-- Configurable hardware parameters (STS3215 defaults) -->
   <xacro:arg name="sts3215_max_vel_steps" default="3400"/>  <!-- STS3215=3400, STS3032=2900, STS3235=3400 -->
   <xacro:arg name="proportional_acc_max"   default="25"/>    <!-- [0-254]; 0 = disable proportional ACC -->
@@ -87,6 +91,7 @@
         <param name="enable_mock_mode">$(arg use_mock)</param>
         <!-- Proportional ACC: scale per-wheel acceleration so all wheels finish ramping in equal time -->
         <param name="proportional_acc_max">${proportional_acc_max}</param>
+        <param name="velocity_deadman">$(arg velocity_deadman)</param>
       </xacro:if>
     </hardware>
     <!-- Left wheel joint (Motor ID 7) -->
